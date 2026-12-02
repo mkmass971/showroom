@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | All Car Models{% endblock %}
+{% block content %}
+
+<section class="mb-5 animate-fade-in delay-1">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+      <span class="section-label d-inline-block mb-2">Model Directory</span>
+      <h2 class="display-5 fw-bold mb-1 text-gradient">All Available Cars</h2>
+      <p class="text-muted mb-0">Browse the complete lineup and preview any model.</p>
+    </div>
+    <a class="btn-view" href="{{ url_for('home') }}">
+      <i class="bi bi-house"></i>Back to Home
+    </a>
+  </div>
+</section>
+
+<section class="card overflow-hidden animate-fade-in delay-2">
+  <div class="p-4 p-md-5 border-bottom">
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
+      <i class="bi bi-collection fs-3 text-accent"></i>
+      <div>
+        <h2 class="h5 fw-bold mb-0">Models</h2>
+        <span class="badge text-bg-warning border border-white/30 text-dark ms-2">{{ cars|length }} cars available</span>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a class="cat-pill {% if not selected and not group %}active{% endif %}" href="{{ url_for('cars') }}">All</a>
+      {% for g in groups_list %}
+      <a class="cat-pill {% if group == g %}active{% endif %}" href="{{ url_for('cars', group=g) }}">{{ g }}</a>
+      {% endfor %}
+      <a class="cat-pill" href="{{ url_for('bikes') }}"><i class="bi bi-bicycle me-1"></i>Bikes</a>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="cat-pill {% if not selected %}active{% endif %}" href="{{ url_for('cars', group=group) if group else url_for('cars') }}">All Types</a>
+      {% for cat in categories %}
+      <a class="cat-pill {% if selected == cat %}active{% endif %}" href="{{ url_for('cars', category=cat) }}">{{ cat }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="p-4 p-md-5">
+    <div class="row g-4">
+      {% for car in cars %}
+      <div class="col-md-6 col-xl-4 reveal">
+        <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+          <label class="compare-check" title="Add to compare">
+            <input type="checkbox" class="compare-check-input" value="{{ car.id }}" onchange="toggleCompare(this.value)">
+          </label>
+          <div class="car-image-wrap" style="height:230px;">
+            <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.src='/static/images/car1.jpg'">
+            <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+              <span class="badge text-bg-warning fw-bold px-3 py-2">{{ car.brand }}</span>
+            </div>
+            <div class="position-absolute top-0 end-0 p-3" style="pointer-events:none;">
+              <span class="badge text-bg-dark border border-white/30 px-3 py-2">{{ car.category }}</span>
+            </div>
+          </div>
+          <div class="card-body d-flex flex-column">
+            <h3 class="model-name">{{ car.name }}</h3>
+            <div class="model-price mt-2">{{ car.price }}</div>
+            <p class="model-desc mt-2 mb-0">{{ car.description }}</p>
+            <div class="model-specs">
+              <span class="model-spec">{{ car.specs.Powertrain }}</span>
+              {% if car.specs.Horsepower %}<span class="model-spec">{{ car.specs.Horsepower }}</span>{% endif %}
+              {% if car.specs['0-100 km/h'] %}<span class="model-spec">0-100 {{ car.specs['0-100 km/h'] }}</span>{% endif %}
+            </div>
+            <div class="card-actions mt-auto">
+              <a class="btn-view" href="{{ url_for('car_detail', car_id=car.id) }}">
+                <i class="bi bi-eye"></i>View
+              </a>
+              <a class="btn-buy" href="{{ url_for('buy', kind='car', item_id=car.id) }}">
+                <i class="bi bi-bag-check"></i>Buy
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="col-12 text-center text-muted py-5">No cars available.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<div class="compare-bar" id="compareBar" data-models='{{ compare_data | tojson }}'>
+  <div class="container py-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="cb-head"></div>
+      <button class="btn-view btn-sm" type="button" onclick="setCompare([])">
+        <i class="bi bi-x-lg"></i>Close
+      </button>
+    </div>
+    <div class="cb-inner"></div>
+  </div>
+</div>
+
+{% endblock %}

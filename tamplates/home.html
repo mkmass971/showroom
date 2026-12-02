@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | Professional Car Preview{% endblock %}
+{% block content %}
+
+<section class="mb-6 animate-fade-in">
+  <div class="text-center mb-5">
+    <span class="badge text-bg-warning fw-bold mb-4 d-inline-block px-4 py-2 rounded-pill shadow-sm float-soft">
+      <i class="bi bi-stars me-2"></i>{{ total + bike_total }} Models &mdash; Luxury, Sports &amp; Bikes
+    </span>
+    <h1 class="display-2 fw-bold mb-4 text-gradient">Aim For The Stars.</h1>
+    <p class="lead mb-5 fs-4 lh-lg mx-auto" style="max-width: 720px;">
+      Every angle of every car and bike &mdash; curated into three classes for you.
+    </p>
+    <div class="d-flex gap-3 justify-content-center flex-wrap">
+      <a class="btn-buy btn-lg-buy" href="{{ url_for('cars') }}">
+        <i class="bi bi-compass"></i>Browse Cars
+      </a>
+      <a class="btn-view btn-lg-view" href="{{ url_for('bikes') }}">
+        <i class="bi bi-bicycle"></i>Browse Bikes
+      </a>
+      <button class="btn-view btn-lg-view" type="button" onclick="toggleNightMode(this)">
+        <i class="bi bi-moon-stars"></i>Night
+      </button>
+    </div>
+  </div>
+
+  <div class="video-shell reveal">
+    <div class="hero-glow"></div>
+    <div class="video-thumb" id="videoThumb">
+      <span class="play-badge"><i class="bi bi-play-fill"></i></span>
+    </div>
+  </div>
+  <div class="d-flex gap-2 justify-content-center flex-wrap mt-3">
+    <button class="btn-view" id="unmuteBtn" type="button" onclick="enableVideoSound(this)">
+      <i class="bi bi-volume-up"></i>Tap for sound
+    </button>
+    <button class="btn-view" data-clip="highway-fast" type="button" onclick="switchClip('highway-fast', this)">
+      <i class="bi bi-film"></i>Highway Run
+    </button>
+    <button class="btn-view" data-clip="highway-traffic" type="button" onclick="switchClip('highway-traffic', this)">
+      <i class="bi bi-film"></i>City Traffic
+    </button>
+    <a class="btn-view" id="videoFallback" style="display:none;" href="https://youtu.be/TPhZjh50WzU" target="_blank" rel="noopener">
+      <i class="bi bi-box-arrow-up-right"></i>Open on YouTube
+    </a>
+  </div>
+  <div id="clipHolder" class="d-none">
+    <video id="heroVideo" muted loop playsinline
+           data-base="{{ url_for('static', filename='videos') }}"
+           poster="{{ url_for('static', filename='images/night-sky.jpg') }}">
+      <source src="{{ url_for('static', filename='videos/highway-fast.mp4') }}">
+    </video>
+  </div>
+</section>
+
+<section class="mb-6 reveal">
+  <div class="stats-band">
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-car-front"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ total }}">0</span>
+        <span class="stat-label">Cars</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-bicycle"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ bike_total }}">0</span>
+        <span class="stat-label">Bikes</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-grid-3x3-gap"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ groups_list|length }}">0</span>
+        <span class="stat-label">Classes</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-images"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ (total + bike_total) * 4 }}">0</span>
+        <span class="stat-label">Angle Photos</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-currency-rupee"></i></span>
+      <div>
+        <span class="stat-value">₹5L+</span>
+        <span class="stat-label">Starting Price</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-box-arrow-up-right"></i></span>
+      <div>
+        <span class="stat-value">100%</span>
+        <span class="stat-label">Official Links</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mb-6 reveal">
+  <div class="text-center mb-5">
+    <span class="section-label d-inline-block mb-2">Navigate</span>
+    <h2 class="display-4 fw-bold mb-1 text-gradient">Browse by Class</h2>
+    <p class="text-muted mb-0">Luxury, Sports and Bikes &mdash; three curated classes.</p>
+  </div>
+
+  {% set gicons = {'Luxury': 'bi-gem', 'Sports': 'bi-flag', 'Bikes': 'bi-bicycle'} %}
+  {% set gdesc = {
+    'Luxury': 'Sedans, SUVs and MPVs with premium comfort',
+    'Sports': 'Supercars, coupes and performance machines',
+    'Bikes': 'Superbikes, street, cruiser and electric'
+  } %}
+  <div class="cat-grid">
+    {% for g in showroom %}
+    <a class="cat-tile" href="{% if g.name == 'Bikes' %}{{ url_for('bikes') }}{% else %}{{ url_for('cars', group=g.name) }}{% endif %}">
+      <span class="cat-ico"><i class="bi {{ gicons.get(g.name, 'bi-car-front') }}"></i></span>
+      <span class="cat-name">{{ g.name }}</span>
+      <span class="cat-meta">{{ g.total }} models</span>
+      <span class="text-muted small mt-1">{{ gdesc.get(g.name, '') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mb-6">
+  {% for g in showroom %}
+  <div class="cat-section reveal">
+    <div class="cat-head">
+      <div>
+        <span class="cat-count">{{ g.total }} models</span>
+        <h2 class="cat-title">{{ g.name }}</h2>
+      </div>
+      <a class="btn-view" href="{% if g.name == 'Bikes' %}{{ url_for('bikes') }}{% else %}{{ url_for('cars', group=g.name) }}{% endif %}">
+        <i class="bi bi-grid"></i>View All
+      </a>
+    </div>
+    <div class="car-strip">
+      {% for car in g.cars %}
+      <div class="strip-item">
+        <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+          <div class="car-image-wrap" style="height:200px;">
+            <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.src='/static/images/car1.jpg'">
+            <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+              <span class="badge text-bg-warning fw-bold px-3 py-2">{{ car.brand }}</span>
+            </div>
+          </div>
+          <div class="card-body d-flex flex-column">
+            <h3 class="model-name">{{ car.name }}</h3>
+            <div class="model-price mt-2">{{ car.price }}</div>
+            <div class="model-specs">
+              <span class="model-spec">{{ car.specs.Powertrain }}</span>
+              {% if car.specs.Horsepower %}<span class="model-spec">{{ car.specs.Horsepower }}</span>{% endif %}
+            </div>
+            <div class="card-actions mt-auto">
+              <a class="btn-view" href="{{ url_for('car_detail', car_id=car.id) }}">
+                <i class="bi bi-eye"></i>View
+              </a>
+              <a class="btn-buy" href="{{ url_for('buy', kind='car', item_id=car.id) }}">
+                <i class="bi bi-bag-check"></i>Buy
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% for bike in g.bikes %}
+      <div class="strip-item">
+        <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+          <div class="car-image-wrap" style="height:200px;">
+            <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.src='/static/images/bike1_1.jpg'">
+            <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+              <span class="badge text-bg-warning fw-bold px-3 py-2">{{ bike.brand }}</span>
+            </div>
+          </div>
+          <div class="card-body d-flex flex-column">
+            <h3 class="model-name">{{ bike.name }}</h3>
+            <div class="model-price mt-2">{{ bike.price }}</div>
+            <div class="model-specs">
+              <span class="model-spec">{{ bike.specs.Engine }}</span>
+              {% if bike.specs.Power %}<span class="model-spec">{{ bike.specs.Power }}</span>{% endif %}
+            </div>
+            <div class="card-actions mt-auto">
+              <a class="btn-view" href="{{ url_for('bike_detail', bike_id=bike.id) }}">
+                <i class="bi bi-eye"></i>View
+              </a>
+              <a class="btn-buy" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+                <i class="bi bi-bag-check"></i>Buy
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      <div class="strip-end">
+        <a class="btn-view" href="{% if g.name == 'Bikes' %}{{ url_for('bikes') }}{% else %}{{ url_for('cars', group=g.name) }}{% endif %}">
+          <i class="bi bi-arrow-right-circle"></i>
+          View All {{ g.name }}
+          <small>{{ g.total }} models in this class</small>
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="mb-6">
+  <div class="cat-head reveal">
+    <div>
+      <span class="cat-count">Odd &amp; Even Line-up</span>
+      <h2 class="cat-title">Cars &amp; Bikes Alternating</h2>
+    </div>
+    <span class="badge text-bg-warning fw-bold px-3 py-2">Odd = Car &bull; Even = Bike</span>
+  </div>
+  <div class="car-strip">
+    {% for entry in mixed %}
+    <div class="strip-item">
+      {% if entry.kind == 'car' %}
+      {% set car = entry.item %}
+      <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+        <div class="car-image-wrap" style="height:200px;">
+          <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.src='/static/images/car1.jpg'">
+          <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+            <span class="badge text-bg-warning fw-bold px-3 py-2">{{ car.brand }}</span>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <h3 class="model-name">{{ car.name }}</h3>
+          <div class="model-price mt-2">{{ car.price }}</div>
+          <div class="model-specs">
+            <span class="model-spec">{{ car.specs.Powertrain }}</span>
+            {% if car.specs.Horsepower %}<span class="model-spec">{{ car.specs.Horsepower }}</span>{% endif %}
+          </div>
+          <div class="card-actions mt-auto">
+            <a class="btn-view" href="{{ url_for('car_detail', car_id=car.id) }}">
+              <i class="bi bi-eye"></i>View
+            </a>
+            <a class="btn-buy" href="{{ url_for('buy', kind='car', item_id=car.id) }}">
+              <i class="bi bi-bag-check"></i>Buy
+            </a>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      {% set bike = entry.item %}
+      <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+        <div class="car-image-wrap" style="height:200px;">
+          <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.src='/static/images/bike1_1.jpg'">
+          <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+            <span class="badge text-bg-warning fw-bold px-3 py-2">{{ bike.brand }}</span>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <h3 class="model-name">{{ bike.name }}</h3>
+          <div class="model-price mt-2">{{ bike.price }}</div>
+          <div class="model-specs">
+            <span class="model-spec">{{ bike.specs.Engine }}</span>
+            {% if bike.specs.Power %}<span class="model-spec">{{ bike.specs.Power }}</span>{% endif %}
+          </div>
+          <div class="card-actions mt-auto">
+            <a class="btn-view" href="{{ url_for('bike_detail', bike_id=bike.id) }}">
+              <i class="bi bi-eye"></i>View
+            </a>
+            <a class="btn-buy" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+              <i class="bi bi-bag-check"></i>Buy
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

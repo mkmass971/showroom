@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | Sign In{% endblock %}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-lg-5 col-xl-4 animate-fade-in delay-1">
+    <section class="card p-4 p-md-5 overflow-hidden position-relative">
+      <div class="position-absolute top-0 start-0 end-0 h-25" style="background: linear-gradient(to bottom, rgba(0,240,255,0.16), transparent);"></div>
+      <div class="text-center mb-4 position-relative z-3">
+        <span class="brand-mark d-inline-flex mx-auto mb-3"><i class="bi bi-lightning-charge-fill"></i></span>
+        <h2 class="h4 fw-bold mb-1">Welcome back</h2>
+        <p class="text-muted small">Sign in to sync your saved models and buy history.</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show mb-3 position-relative z-3" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <button type="button" class="btn btn-google w-100 mb-3 position-relative z-3" onclick="googleSignIn()">
+        <i class="bi bi-google me-2"></i>Continue with Google
+      </button>
+
+      <div class="d-flex align-items-center gap-2 mb-3 position-relative z-3">
+        <span class="flex-grow-1" style="height:1px;background:rgba(255,255,255,0.12);"></span>
+        <span class="text-muted small">or sign in with email</span>
+        <span class="flex-grow-1" style="height:1px;background:rgba(255,255,255,0.12);"></span>
+      </div>
+
+      <form method="POST" novalidate class="position-relative z-3">
+        <div class="mb-3">
+          <label for="username" class="form-label fw-semibold">Username or email</label>
+          <div class="input-group">
+            <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-person text-accent"></i></span>
+            <input id="username" name="username" type="text" class="form-control border-start-0" placeholder="admin or you@email.com" required autofocus>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label for="password" class="form-label fw-semibold">Password</label>
+          <div class="input-group">
+            <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-lock text-accent"></i></span>
+            <input id="password" name="password" type="password" class="form-control border-start-0" placeholder="••••••••" required>
+          </div>
+        </div>
+        <div class="mb-3 form-check">
+          <input id="remember" name="remember" type="checkbox" value="1" class="form-check-input">
+          <label class="form-check-label" for="remember">Remember me (7 days)</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 px-4 py-3 mb-3"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in</button>
+      </form>
+
+      <div class="text-center small text-muted position-relative z-3">
+        New here?
+        <a class="fw-bold text-accent" href="{{ url_for('register') }}">Create an account</a>
+      </div>
+      <div class="text-center small text-muted mt-2 position-relative z-3">
+        Demo: <strong class="text-accent">admin / password123</strong> or <strong class="text-accent">user / drive123</strong>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  function googleSignIn() {
+    var next = new URLSearchParams(window.location.search).get('next') || '';
+    window.location.href = "{{ url_for('auth_google') }}" + (next ? '?next=' + encodeURIComponent(next) : '');
+  }
+</script>
+
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | My Account{% endblock %}
+{% block content %}
+
+<section class="mb-5 animate-fade-in delay-1">
+  <div class="card p-4 p-md-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
+      <div class="d-flex align-items-center gap-3">
+        <span class="stat-icon" style="width:3.4rem;height:3.4rem;font-size:1.5rem;"><i class="bi bi-person-badge"></i></span>
+        <div>
+          <span class="section-label d-block mb-1">Signed in as</span>
+          <h1 class="h3 fw-bold mb-1">{{ user.full_name or user.username }}</h1>
+          <div class="text-muted small">
+            <i class="bi bi-envelope me-1"></i>{{ user.email }}
+            <span class="badge text-bg-warning ms-2">{{ user.provider|upper }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn-view" href="{{ url_for('cars') }}"><i class="bi bi-car-front"></i>Cars</a>
+        <a class="btn-view" href="{{ url_for('bikes') }}"><i class="bi bi-bicycle"></i>Bikes</a>
+        <a class="btn-view" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Sign out</a>
+      </div>
+    </div>
+
+    <div class="row g-4 text-center mt-4 pt-4 border-top">
+      <div class="col-4">
+        <div class="stat-item">
+          <span class="stat-value">{{ stats.view }}</span>
+          <span class="stat-label">Views</span>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="stat-item">
+          <span class="stat-value">{{ stats.buy }}</span>
+          <span class="stat-label">Buy Clicks</span>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="stat-item">
+          <span class="stat-value">{{ activity|length }}</span>
+          <span class="stat-label">Total Actions</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mb-5 animate-fade-in delay-2">
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <span class="section-label d-inline-block mb-1">History</span>
+      <h2 class="h4 fw-bold mb-0">Your recent activity</h2>
+    </div>
+    <span class="badge text-bg-warning">{{ activity|length }} saved</span>
+  </div>
+
+  <div class="card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th class="text-muted small fw-bold">Action</th>
+            <th class="text-muted small fw-bold">Model</th>
+            <th class="text-muted small fw-bold">Type</th>
+            <th class="text-muted small fw-bold">When</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in activity %}
+          <tr>
+            <td>
+              {% if a.kind == 'buy' %}
+              <span class="badge text-bg-warning"><i class="bi bi-bag-check me-1"></i>Buy</span>
+              {% else %}
+              <span class="badge text-bg-dark border border-white/20"><i class="bi bi-eye me-1"></i>View</span>
+              {% endif %}
+            </td>
+            <td class="fw-semibold text-white">{{ a.model_name }}</td>
+            <td class="text-muted small text-capitalize">{{ a.model_type }}</td>
+            <td class="text-muted small">{{ a.created_at }}</td>
+            <td class="text-end">
+              {% if a.model_type == 'car' %}
+              <a class="btn-view btn-sm" href="{{ url_for('car_detail', car_id=a.model_id) }}">Open</a>
+              {% else %}
+              <a class="btn-view btn-sm" href="{{ url_for('bike_detail', bike_id=a.model_id) }}">Open</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-5">
+              Nothing saved yet &mdash; browse a model and it will appear here.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

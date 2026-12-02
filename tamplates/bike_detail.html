@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | {{ bike.name }} Preview{% endblock %}
+{% block content %}
+
+<section class="mb-5 animate-fade-in delay-1">
+  <div class="car-image-wrap spin-wrap" id="spinWrap"
+       data-frames='{{ gallery | tojson }}'
+       data-labels='{{ view_labels | tojson }}'
+       style="width:100%;height:62vh;min-height:480px;">
+    <img id="mainBikeImage" src="{{ gallery[0] }}" alt="{{ bike.name }} - {{ view_labels[0] if gallery|length > 1 else 'View' }}" class="img-fluid">
+    <span class="spin-hint"><i class="bi bi-arrow-left-right me-1"></i>Drag to spin</span>
+    <div class="position-absolute top-0 start-0 p-3 d-flex gap-2" style="pointer-events:none;">
+      <span class="badge text-bg-warning fw-bold px-3 py-2">{{ bike.brand }}</span>
+      <span class="badge text-bg-dark border border-white/30 px-3 py-2" id="viewBadge">
+        {{ view_labels[0] if gallery|length > 1 else 'View' }}
+      </span>
+    </div>
+    <div class="position-absolute bottom-0 start-0 end-0 p-5 d-flex align-items-end justify-content-between flex-wrap gap-3" style="background: linear-gradient(to top, rgba(4,10,9,0.92), transparent);">
+      <div>
+        <span class="badge text-bg-dark border border-white/30">{{ bike.category }}</span>
+        <h1 class="display-4 fw-bold mt-2 mb-0 text-white">{{ bike.name }}</h1>
+        <div class="fw-bold text-accent fs-3 mt-1">{{ bike.price }}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn-engine" type="button" onclick="playEngineSound(this)">
+          <i class="bi bi-lightning-charge"></i>Start Engine
+        </button>
+        <a class="btn-view btn-lg-view" href="{{ url_for('bikes') }}">
+          <i class="bi bi-arrow-left"></i>Back to Bikes
+        </a>
+        <a class="btn-buy btn-lg-buy" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+          <i class="bi bi-bag-check"></i>Buy Official
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if gallery|length > 1 %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mt-4 mb-3">
+    <span class="section-label mb-0">Bike Views &mdash; {{ gallery|length }} angles</span>
+    <div class="d-flex gap-2 align-items-center">
+      <button class="btn-outline-accent btn-sm px-3 py-2" type="button" onclick="stepBikeView(-1)">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+      <button class="btn-outline-accent btn-sm px-3 py-2" type="button" id="bikeAutoBtn" onclick="toggleBikeAuto()">
+        <i class="bi bi-play-fill me-1"></i>Auto
+      </button>
+      <button class="btn-outline-accent btn-sm px-3 py-2" type="button" onclick="stepBikeView(1)">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+  <div class="row g-3">
+    {% for img in gallery %}
+    <div class="col-6 col-md-3">
+      <div class="car-image-wrap thumb {% if loop.first %}thumb-active{% endif %}" style="height:140px;cursor:pointer;" data-index="{{ loop.index0 }}" onclick="showBikeView({{ loop.index0 }})">
+        <img src="{{ img }}" alt="{{ bike.name }} - {{ view_labels[loop.index0] if loop.index0 < view_labels|length else 'View' }}" class="img-fluid">
+        <div class="position-absolute bottom-0 start-0 end-0 py-1 px-2" style="background: linear-gradient(to top, rgba(4,10,9,0.9), transparent); pointer-events:none;">
+          <span class="small fw-semibold text-white">
+            {{ view_labels[loop.index0] if loop.index0 < view_labels|length else 'View ' ~ loop.index }}
+          </span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="row g-5 mb-5 animate-fade-in delay-2">
+  <div class="col-lg-8">
+    <div class="card p-4 p-md-5 overflow-hidden h-100">
+      <div class="section-label mb-3">Overview</div>
+      <p class="lead text-muted lh-lg">{{ bike.description }}</p>
+
+      <div class="row g-4 mt-4">
+        <div class="col-md-6">
+          <span class="section-label d-block mb-3">Key Highlights</span>
+          {% for highlight in bike.highlights %}
+          <div class="spec-chip w-100">
+            <i class="bi bi-check-circle"></i>
+            <span class="small">{{ highlight }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="col-md-6">
+          <span class="section-label d-block mb-3">At a Glance</span>
+          <div class="spec-chip w-100 justify-content-between">
+            <span class="text-muted small">Brand</span>
+            <span class="fw-semibold small">{{ bike.brand }}</span>
+          </div>
+          <div class="spec-chip w-100 justify-content-between">
+            <span class="text-muted small">Class</span>
+            <span class="fw-semibold small">{{ bike.category }}</span>
+          </div>
+          <div class="spec-chip w-100 justify-content-between">
+            <span class="text-muted small">Ex-Showroom</span>
+            <span class="fw-semibold small text-accent">{{ bike.price }}</span>
+          </div>
+          <div class="spec-chip w-100 justify-content-between">
+            <span class="text-muted small">Engine</span>
+            <span class="fw-semibold small">{{ bike.specs.Engine }}</span>
+          </div>
+          <a class="btn-buy w-100 mt-2" style="display:flex;" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+            <i class="bi bi-box-arrow-up-right"></i>Visit {{ bike.brand }} Official Site
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card p-4 p-md-5 overflow-hidden sticky-top" style="top: 100px;">
+      <div class="section-label mb-3">Performance</div>
+      <svg width="0" height="0" aria-hidden="true">
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#00F0FF"/>
+            <stop offset="100%" stop-color="#A78BFA"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="gauge-row mb-4">
+        <div class="gauge" data-pct="{{ power_value | int if power_value else 20 }}">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+            <circle class="fill" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+          </svg>
+          <div class="val">
+            <b><span data-count="{{ power_value | int }}">0</span></b>
+            <small>Power</small>
+          </div>
+        </div>
+        <div class="gauge" data-pct="72">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+            <circle class="fill" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+          </svg>
+          <div class="val">
+            <b><span data-count="{{ accel_value | int }}">0</span></b>
+            <small>0-100 km/h</small>
+          </div>
+        </div>
+        <div class="gauge" data-pct="85">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+            <circle class="fill" cx="60" cy="60" r="52" fill="none" stroke-width="9"/>
+          </svg>
+          <div class="val">
+            <b><span data-count="{{ top_value | int }}">0</span></b>
+            <small>Top Speed</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label mb-3">Customise Finish</div>
+      <div class="swatches mb-2">
+        <span class="swatch is-active" style="background:#E63946;" data-filter="none" onclick="paintCar(this)"></span>
+        <span class="swatch" style="background:#F1F5F9;" data-filter="saturate(0) brightness(1.15)" onclick="paintCar(this)"></span>
+        <span class="swatch" style="background:#151921;" data-filter="brightness(0.55) contrast(1.2)" onclick="paintCar(this)"></span>
+        <span class="swatch" style="background:#00F0FF;" data-filter="hue-rotate(120deg) saturate(1.6)" onclick="paintCar(this)"></span>
+        <span class="swatch" style="background:#D4AF37;" data-filter="hue-rotate(200deg) saturate(1.4)" onclick="paintCar(this)"></span>
+      </div>
+
+      <div class="section-label mb-3 mt-4">Specifications</div>
+      {% for key, value in bike.specs.items() %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
+        <span class="text-muted small">{{ key }}</span>
+        <span class="fw-semibold small text-end">{{ value }}</span>
+      </div>
+      {% endfor %}
+      <div class="mt-4">
+        <a class="btn-buy w-100" style="display:flex;" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+          <i class="bi bi-bag-check"></i>Buy on {{ bike.brand }}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if gallery|length > 1 %}
+<script>
+  var bikeViews = {{ gallery | tojson }};
+  var bikeLabels = {{ view_labels | tojson }};
+  var bikeCurrent = 0;
+  var bikeTimer = null;
+
+  function bikeLabel(i) {
+    return bikeLabels[i] || ('View ' + (i + 1));
+  }
+
+  function showBikeView(i) {
+    if (!bikeViews.length) { return; }
+    bikeCurrent = (i + bikeViews.length) % bikeViews.length;
+    document.getElementById('mainBikeImage').src = bikeViews[bikeCurrent];
+    document.getElementById('mainBikeImage').alt = '{{ bike.name }} - ' + bikeLabel(bikeCurrent);
+    document.getElementById('viewBadge').textContent = bikeLabel(bikeCurrent);
+    document.querySelectorAll('.thumb').forEach(function (el) {
+      el.classList.toggle('thumb-active', Number(el.dataset.index) === bikeCurrent);
+    });
+  }
+
+  function stepBikeView(delta) {
+    showBikeView(bikeCurrent + delta);
+  }
+
+  function toggleBikeAuto() {
+    var btn = document.getElementById('bikeAutoBtn');
+    if (bikeTimer) {
+      clearInterval(bikeTimer);
+      bikeTimer = null;
+      btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Auto';
+    } else {
+      bikeTimer = setInterval(function () { stepBikeView(1); }, 3500);
+      btn.innerHTML = '<i class="bi bi-pause-fill me-1"></i>Pause';
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { stepBikeView(-1); }
+    if (e.key === 'ArrowRight') { stepBikeView(1); }
+  });
+
+  showBikeView(0);
+</script>
+{% endif %}
+
+{% endblock %}
