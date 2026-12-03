@@ -2,6 +2,14 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+env/
 employees.db
 students.csv
 notes.txt
+autolab.db
+*.db
+*.sqlite3
+.kilo/
+.env
+.DS_Store
+Thumbs.db

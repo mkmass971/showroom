@@ -12,7 +12,7 @@ app = Flask(__name__, template_folder=str(BASE_DIR / "tamplates"))
 app.secret_key = os.environ.get("SECRET_KEY", "car-preview-secret-key")
 app.permanent_session_lifetime = timedelta(days=7)
 
-DB_PATH = BASE_DIR / "autolab.db"
+DB_PATH = Path(os.environ.get("AUTOLAB_DB", str(BASE_DIR / "autolab.db")))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -38,6 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_activity_user ON activity(user_id, created_at DES
 
 
 def get_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
