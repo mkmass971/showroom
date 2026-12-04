@@ -1,10 +1,13 @@
 (function () {
   "use strict";
 
+  var MAX_COMPARE = 3;
+  var selected = [];
+
   function num(text) {
     if (!text) { return 0; }
-        var m = String(text).replace(/,/g, "").match(/\d+(\.\d+)?/);
-        return m ? parseFloat(m[0]) : 0;
+    var m = String(text).replace(/,/g, "").match(/\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : 0;
   }
 
   function debounce(fn, wait) {
@@ -33,118 +36,48 @@
     var counter = document.getElementById("resultCount");
 
     function apply() {
-      var q = (search && search.value || "").toLowerCase().trim();
+      var q = (search && search.value ? search.value : "").toLowerCase().trim();
       var kind = kindSel ? kindSel.value : "";
       var sort = sortSel ? sortSel.value : "featured";
+      var shown = [];
 
-      var visible = cards.filter(function (card) {
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
         var name = (card.getAttribute("data-name") || "").toLowerCase();
         var brand = (card.getAttribute("data-brand") || "").toLowerCase();
         var k = card.getAttribute("data-kind") || "";
-        if (q && name.indexOf(q) === -1 && brand.indexOf(q) === -1) { return false; }
-        if (kind && k !== kind) { return false; }
-        return true;
-      });
-
-      if (sort === "hp") {
-        visible.sort(function (a, b) {
-          return num(b.getAttribute("data-power")) - num(a.getAttribute("data-power"));
-        });
-      } else if (sort === "speed") {
-        visible.sort(function (a, b) {
-          return num(b.getAttribute("data-speed")) - num(a.getAttribute("data-speed"));
-        });
-      } else if (sort === "price") {
-        visible.sort(function (a, b) {
-          return num(a.getAttribute("data-price")) - num(b.getAttribute("data-price"));
-        });
+        var ok = true;
+        if (q && name.indexOf(q) === -1 && brand.indexOf(q) === -1) { ok = false; }
+        if (kind && k !== kind) { ok = false; }
+        card.style.display = ok ? "" : "none";
+        if (ok) { shown.push(card); }
       }
 
-      cards.forEach(function (c) { c.style.display = "none"; });
-      visible.forEach(function (c) { c.style.display = ""; });
+      if (sort === "hp" || sort === "speed" || sort === "price") {
+        shown.sort(function (a, b) {
+          var key = sort === "hp" ? "data-power" : (sort === "speed" ? "data-speed" : "data-price");
+          var av = num(a.getAttribute(key));
+          var bv = num(b.getAttribute(key));
+          return sort === "price" ? av - bv : bv - av;
+        });
+        var parent = shown[0] ? shown[0].parentNode : null;
+        if (parent) {
+          for (var j = 0; j < shown.length; j++) {
+            parent.appendChild(shown[j]);
+          }
+        }
+      }
 
-      if (counter) { counter.textContent = visible.length; }
+      if (counter) { counter.textContent = shown.length; }
     }
 
-    if (search) { search.addEventListener("input", debounce(apply, 120)); }
+    if (search) { search.addEventListener("input", debounce(apply, 150)); }
     if (kindSel) { kindSel.addEventListener("change", apply); }
     if (sortSel) { sortSel.addEventListener("change", apply); }
     apply();
   }
 
-  /* ---------- spec modal ---------- */
-  var modalEl = document.getElementById("specModal");
-  if (modalEl && window.bootstrap) {
-    var modal = new bootstrap.Modal(modalEl);
-    document.addEventListener("click", function (e) {
-      var trigger = e.target.closest ? e.target.closest("[data-spec-name]") : null;
-      if (!trigger) { return; }
-      e.preventDefault();
-
-      var name = trigger.getAttribute("data-spec-name");
-      var brand = trigger.getAttribute("data-brand") || "";
-      var img = trigger.getAttribute("data-spec-image") || "";
-      var power = num(trigger.getAttribute("data-power"));
-      var speed = num(trigger.getAttribute("data-speed"));
-      var accel = num(trigger.getAttribute("data-accel"));
-      var desc = trigger.getAttribute("data-desc") || "";
-
-      modalEl.querySelector(".spec-name").textContent = name;
-      modalEl.querySelector(".spec-brand").textContent = brand;
-      modalEl.querySelector(".spec-desc").textContent = desc;
-      var im = modalEl.querySelector(".spec-img");
-      im.src = img;
-      im.onerror = function () {
-        this.onerror = null;
-        this.src = "/static/images/placeholders/car-default.svg";
-      };
-
-      var bars = modalEl.querySelectorAll(".telemetry .bar > span");
-      var values = [power, speed, accel ? 100 / accel : 0];
-      var maxes = [300, 350, 40];
-      bars.forEach(function (bar, i) {
-        var pct = Math.max(6, Math.min(100, (values[i] / maxes[i]) * 100));
-        bar.style.width = "0%";
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () { bar.style.width = pct + "%"; });
-        });
-      });
-      modalEl.querySelector(".spec-power").textContent = trigger.getAttribute("data-power") || "—";
-      modalEl.querySelector(".spec-speed").textContent = trigger.getAttribute("data-speed") || "—";
-      modalEl.querySelector(".spec-accel").textContent = trigger.getAttribute("data-accel") || "—";
-
-      var cmp = modalEl.querySelector(".spec-compare");
-      if (cmp) {
-        cmp.onclick = function () {
-          addToCompare(trigger);
-          modal.hide();
-        };
-      }
-      modal.show();
-    });
-  }
-
   /* ---------- compare drawer ---------- */
-  var MAX_COMPARE = 3;
-  var selected = [];
-
-  function addToCompare(card) {
-    var key = card.getAttribute("data-name");
-    if (!key) { return; }
-    if (selected.some(function (s) { return s.name === key; })) { return; }
-    if (selected.length >= MAX_COMPARE) { selected.shift(); }
-    selected.push({
-      name: key,
-      brand: card.getAttribute("data-brand") || "",
-      image: card.getAttribute("data-spec-image") || card.getAttribute("data-image") || "",
-      power: num(card.getAttribute("data-power")),
-      speed: num(card.getAttribute("data-speed")),
-      accel: num(card.getAttribute("data-accel")),
-      price: num(card.getAttribute("data-price"))
-    });
-    renderCompare();
-  }
-
   function renderCompare() {
     var bar = document.getElementById("compareBar");
     if (!bar) { return; }
@@ -156,6 +89,7 @@
       return;
     }
     bar.classList.add("is-open");
+
     if (head) {
       head.innerHTML = '<span class="text-muted small fw-bold">' + selected.length +
         ' / ' + MAX_COMPARE + ' selected</span>';
@@ -169,28 +103,49 @@
     ];
 
     var html = '<table class="table table-sm mb-0 align-middle"><thead><tr><th class="text-muted small">Spec</th>';
-    selected.forEach(function (s) {
-      html += '<th class="text-white small">' + s.name + '</th>';
-    });
+    for (var i = 0; i < selected.length; i++) {
+      html += '<th class="text-white small">' + selected[i].name + "</th>";
+    }
     html += "</tr></thead><tbody>";
 
-    rows.forEach(function (row) {
-      var key = row[1], lowerWins = row[2];
-      var values = selected.map(function (s) { return s[key]; });
-      var best = lowerWins ? Math.min.apply(null, values) : Math.max.apply(null, values);
-      html += '<tr><td class="text-muted small">' + row[0] + "</td>";
-      selected.forEach(function (s) {
-        var cls = s[key] === best ? ' class="win"' : "";
-        var text = key === "price" ? "₹" + s[key].toLocaleString("en-IN") : s[key];
-        html += "<td" + cls + ">" + (text || "—") + "</td>";
-      });
+    for (var r = 0; r < rows.length; r++) {
+      var key = rows[r][1];
+      var lowerWins = rows[r][2];
+      var best = null;
+      for (var s = 0; s < selected.length; s++) {
+        var v = selected[s][key];
+        if (best === null || (lowerWins ? v < best : v > best)) { best = v; }
+      }
+      html += '<tr><td class="text-muted small">' + rows[r][0] + "</td>";
+      for (var c = 0; c < selected.length; c++) {
+        var val = selected[c][key];
+        var cls = val === best ? ' class="win"' : "";
+        var text = key === "price" ? "₹" + val.toLocaleString("en-IN") : (val || "—");
+        html += "<td" + cls + ">" + text + "</td>";
+      }
       html += "</tr>";
-    });
+    }
     html += "</tbody></table>";
     inner.innerHTML = html;
   }
 
-  window.addToCompare = addToCompare;
+  window.addToCompare = function (card) {
+    if (!card) { return; }
+    var name = card.getAttribute("data-name");
+    if (!name) { return; }
+    for (var i = 0; i < selected.length; i++) {
+      if (selected[i].name === name) { return; }
+    }
+    if (selected.length >= MAX_COMPARE) { selected.shift(); }
+    selected.push({
+      name: name,
+      power: num(card.getAttribute("data-power")),
+      speed: num(card.getAttribute("data-speed")),
+      accel: num(card.getAttribute("data-accel")),
+      price: num(card.getAttribute("data-price"))
+    });
+    renderCompare();
+  };
 
   window.clearCompare = function () {
     selected = [];
