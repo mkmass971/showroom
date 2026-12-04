@@ -137,7 +137,7 @@
       <div class="strip-item">
         <div class="card model-card h-100 d-flex-column overflow-hidden">
           <div class="car-image-wrap h-strip">
-            <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.src='/static/images/car1.jpg'">
+            <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.onerror=null;this.src='/static/images/placeholders/car-default.svg'">
             <div class="position-absolute top-0 start-0 p-3 pe-none">
               <span class="badge text-bg-warning fw-bold px-3 py-2">{{ car.brand }}</span>
             </div>
@@ -165,7 +165,7 @@
       <div class="strip-item">
         <div class="card model-card h-100 d-flex-column overflow-hidden">
           <div class="car-image-wrap h-strip">
-            <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.src='/static/images/bike1_1.jpg'">
+            <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.onerror=null;this.src='/static/images/placeholders/bike-default.svg'">
             <div class="position-absolute top-0 start-0 p-3 pe-none">
               <span class="badge text-bg-warning fw-bold px-3 py-2">{{ bike.brand }}</span>
             </div>
@@ -216,7 +216,7 @@
       {% set car = entry.item %}
       <div class="card model-card h-100 d-flex-column overflow-hidden">
         <div class="car-image-wrap h-strip">
-          <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.src='/static/images/car1.jpg'">
+          <img src="{{ car.image }}" alt="{{ car.name }}" class="img-fluid" onerror="this.onerror=null;this.src='/static/images/placeholders/car-default.svg'">
           <div class="position-absolute top-0 start-0 p-3 pe-none">
             <span class="badge text-bg-warning fw-bold px-3 py-2">{{ car.brand }}</span>
           </div>
@@ -242,7 +242,7 @@
       {% set bike = entry.item %}
       <div class="card model-card h-100 d-flex-column overflow-hidden">
         <div class="car-image-wrap h-strip">
-          <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.src='/static/images/bike1_1.jpg'">
+          <img src="{{ bike.image }}" alt="{{ bike.name }}" class="img-fluid" onerror="this.onerror=null;this.src='/static/images/placeholders/bike-default.svg'">
           <div class="position-absolute top-0 start-0 p-3 pe-none">
             <span class="badge text-bg-warning fw-bold px-3 py-2">{{ bike.brand }}</span>
           </div>

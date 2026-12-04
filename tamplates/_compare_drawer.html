@@ -1,0 +1,15 @@
+<div class="compare-bar" id="compareBar">
+  <div class="container py-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="cb-head"></div>
+      <div class="d-flex gap-2">
+        <a class="btn-view btn-sm" href="{{ url_for('cars') }}"><i class="bi bi-car-front"></i>Cars</a>
+        <a class="btn-view btn-sm" href="{{ url_for('bikes') }}"><i class="bi bi-bicycle"></i>Bikes</a>
+        <button class="btn-view btn-sm" type="button" onclick="clearCompare()">
+          <i class="bi bi-x-lg"></i>Close
+        </button>
+      </div>
+    </div>
+    <div class="cb-inner"></div>
+  </div>
+</div>

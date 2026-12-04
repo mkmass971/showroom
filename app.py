@@ -44,7 +44,18 @@ CREATE TABLE IF NOT EXISTS login_logs (
     login_time        TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS user_activity (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER,
+    username    TEXT,
+    action_type TEXT NOT NULL,
+    item_name   TEXT,
+    category    TEXT,
+    url_visited TEXT,
+    viewed_at   TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_activity_user ON activity(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_activity_time ON user_activity(viewed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_login_logs_time ON login_logs(login_time DESC);
 """
 
@@ -231,6 +242,64 @@ def delete_login_log(log_id):
         conn.close()
 
 
+def log_user_activity(user_id, username, action_type, item_name=None,
+                      category=None, url_visited=None):
+    """Record a viewed product or clicked link for a user."""
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO user_activity (user_id, username, action_type, item_name, "
+            "category, url_visited) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, username, action_type, item_name, category, url_visited),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def user_activity_rows(query="", limit=200):
+    conn = get_db()
+    try:
+        sql = "SELECT * FROM user_activity"
+        params = []
+        if query:
+            sql += " WHERE username LIKE ? OR item_name LIKE ? OR category LIKE ?"
+            like = f"%{query}%"
+            params = [like, like, like]
+        sql += " ORDER BY viewed_at DESC, id DESC LIMIT ?"
+        params.append(limit)
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def viewed_stats():
+    conn = get_db()
+    try:
+        total = conn.execute("SELECT COUNT(*) c FROM user_activity").fetchone()["c"]
+        return {"total": total}
+    finally:
+        conn.close()
+
+
+def clear_user_activity():
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM user_activity")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def delete_user_account(user_id):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def current_user():
     uid = session.get("uid")
     return find_user_by_id(uid) if uid else None
@@ -250,7 +319,7 @@ CARS = [
         "brand": "Tesla",
         "category": "Electric Sedan",
         "price": "₹1,35,00,000",
-        "image": "/static/images/car1.jpg",
+        "image": "/static/images/cars/tesla-model-s-plaid.webp",
         "official_website": "https://www.tesla.com",
         "description": "Blistering electric performance with tri-motor all-wheel drive. 0-100 km/h in under 2 seconds and a range of over 630 km on a single charge.",
         "specs": {
@@ -275,7 +344,7 @@ CARS = [
         "brand": "Porsche",
         "category": "Sports Coupe",
         "price": "₹3,15,00,000",
-        "image": "/static/images/car2.jpg",
+        "image": "/static/images/cars/porsche-911-gt3-rs.webp",
         "official_website": "https://www.porsche.com",
         "description": "Track-focused precision with a naturally aspirated 4.0-liter flat-six engine. Built for the circuit, legal for the street.",
         "specs": {
@@ -300,7 +369,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Luxury Sedan",
         "price": "₹1,60,00,000",
-        "image": "/static/images/car3.jpg",
+        "image": "/static/images/cars/mercedes-benz-s-class.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "The pinnacle of automotive luxury. Cutting-edge comfort, executive rear seating, and advanced driver assistance.",
         "specs": {
@@ -325,7 +394,7 @@ CARS = [
         "brand": "Ford",
         "category": "Muscle Coupe",
         "price": "₹75,00,000",
-        "image": "/static/images/car4.jpg",
+        "image": "/static/images/cars/ford-mustang-gt.webp",
         "official_website": "https://www.ford.com",
         "description": "American muscle with a 5.0-liter V8. Raw power, iconic styling, and an unmistakable exhaust note.",
         "specs": {
@@ -350,7 +419,7 @@ CARS = [
         "brand": "BMW",
         "category": "Sports Coupe",
         "price": "₹1,10,00,000",
-        "image": "/static/images/car5.jpg",
+        "image": "/static/images/cars/bmw-m4-competition.webp",
         "official_website": "https://www.bmw.com",
         "description": "Driver-focused dynamics with a twin-turbo inline-six. Precise handling meets everyday usability.",
         "specs": {
@@ -375,7 +444,7 @@ CARS = [
         "brand": "Lamborghini",
         "category": "Supercar",
         "price": "₹4,20,00,000",
-        "image": "/static/images/car6.jpg",
+        "image": "/static/images/cars/lamborghini-hurac-n-evo.webp",
         "official_website": "https://www.lamborghini.com",
         "description": "Italian exotic performance with a naturally aspirated V10. Aggressive styling and razor-sharp handling.",
         "specs": {
@@ -400,7 +469,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Electric SUV",
         "price": "₹46,00,000",
-        "image": "/static/images/car7.jpg",
+        "image": "/static/images/cars/hyundai-ioniq-5.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Modern electric SUV with ultra-fast charging, spacious interior, and distinctive retro-futuristic design.",
         "specs": {
@@ -425,7 +494,7 @@ CARS = [
         "brand": "Toyota",
         "category": "SUV",
         "price": "₹38,00,000",
-        "image": "/static/images/car8.jpg",
+        "image": "/static/images/cars/toyota-fortuner.webp",
         "official_website": "https://www.toyota.com",
         "description": "Rugged and reliable SUV built for Indian roads. Strong off-road capability with comfortable cabin space.",
         "specs": {
@@ -450,7 +519,7 @@ CARS = [
         "brand": "BMW",
         "category": "Electric SUV",
         "price": "₹1,25,00,000",
-        "image": "/static/images/car9.jpg",
+        "image": "/static/images/cars/bmw-ix.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's flagship electric SUV combining luxury, sustainability, and impressive performance.",
         "specs": {
@@ -475,7 +544,7 @@ CARS = [
         "brand": "Audi",
         "category": "Luxury SUV",
         "price": "₹85,00,000",
-        "image": "/static/images/car10.jpg",
+        "image": "/static/images/cars/audi-q7.webp",
         "official_website": "https://www.audi.com",
         "description": "Premium seven-seat SUV with quattro all-wheel drive, refined comfort, and advanced technology.",
         "specs": {
@@ -500,7 +569,7 @@ CARS = [
         "brand": "Kia",
         "category": "Electric Crossover",
         "price": "₹62,00,000",
-        "image": "/static/images/car11.jpg",
+        "image": "/static/images/cars/kia-ev6.webp",
         "official_website": "https://www.kia.com",
         "description": "Dedicated electric platform with ultra-fast charging, bold styling, and engaging driving dynamics.",
         "specs": {
@@ -525,7 +594,7 @@ CARS = [
         "brand": "Mahindra",
         "category": "Off-roader",
         "price": "₹16,00,000",
-        "image": "/static/images/car12.jpg",
+        "image": "/static/images/cars/mahindra-thar.webp",
         "official_website": "https://www.mahindra.com",
         "description": "Iconic Indian off-roader with modern comfort, removable roof, and genuine 4x4 capability.",
         "specs": {
@@ -550,7 +619,7 @@ CARS = [
         "brand": "Tata",
         "category": "Electric SUV",
         "price": "₹15,00,000",
-        "image": "/static/images/car13.jpg",
+        "image": "/static/images/cars/tata-nexon-ev.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "India's popular electric compact SUV with Ziptron technology, long range, and urban-friendly dimensions.",
         "specs": {
@@ -575,7 +644,7 @@ CARS = [
         "brand": "MG",
         "category": "SUV",
         "price": "₹20,00,000",
-        "image": "/static/images/car14.jpg",
+        "image": "/static/images/cars/mg-hector.webp",
         "official_website": "https://www.mgmotor.co.in",
         "description": "Feature-packed mid-size SUV with a large touchscreen, sunroof, and comfortable cabin for Indian families.",
         "specs": {
@@ -600,7 +669,7 @@ CARS = [
         "brand": "Mahindra",
         "category": "SUV",
         "price": "₹24,00,000",
-        "image": "/static/images/car15.jpg",
+        "image": "/static/images/cars/mahindra-xuv700.webp",
         "official_website": "https://www.mahindra.com",
         "description": "Bold and capable SUV with ADAS, panoramic sunroof, and powerful turbo-petrol or diesel engine options.",
         "specs": {
@@ -625,7 +694,7 @@ CARS = [
         "brand": "Toyota",
         "category": "MPV",
         "price": "₹28,00,000",
-        "image": "/static/images/car16.jpg",
+        "image": "/static/images/cars/toyota-innova-crysta.webp",
         "official_website": "https://www.toyota.com",
         "description": "Trusted family MPV with spacious seven-seat cabin, smooth automatic transmission, and strong resale value.",
         "specs": {
@@ -650,7 +719,7 @@ CARS = [
         "brand": "Kia",
         "category": "SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car17.jpg",
+        "image": "/static/images/cars/kia-seltos.webp",
         "official_website": "https://www.kia.com",
         "description": "Stylish compact SUV with premium features, multiple engine choices, and segment-first technology.",
         "specs": {
@@ -675,7 +744,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "SUV",
         "price": "₹22,00,000",
-        "image": "/static/images/car18.jpg",
+        "image": "/static/images/cars/hyundai-creta.webp",
         "official_website": "https://www.hyundai.com",
         "description": "India's favorite compact SUV with bold design, connected features, and efficient powertrain options.",
         "specs": {
@@ -700,7 +769,7 @@ CARS = [
         "brand": "Tata",
         "category": "SUV",
         "price": "₹21,00,000",
-        "image": "/static/images/car19.jpg",
+        "image": "/static/images/cars/tata-harrier.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Bold SUV built on Omega architecture with striking design, feature-rich cabin, and strong road presence.",
         "specs": {
@@ -725,7 +794,7 @@ CARS = [
         "brand": "Volvo",
         "category": "Electric SUV",
         "price": "₹56,00,000",
-        "image": "/static/images/car20.jpg",
+        "image": "/static/images/cars/volvo-xc40-recharge.webp",
         "official_website": "https://www.volvocars.com",
         "description": "Swedish luxury electric compact SUV with minimalist design, safety tech, and premium materials.",
         "specs": {
@@ -750,7 +819,7 @@ CARS = [
         "brand": "Skoda",
         "category": "SUV",
         "price": "₹19,00,000",
-        "image": "/static/images/car21.jpg",
+        "image": "/static/images/cars/skoda-kushaq.webp",
         "official_website": "https://www.skoda-auto.com",
         "description": "European-styled compact SUV with solid build quality, turbo-petrol engines, and spacious cabin.",
         "specs": {
@@ -775,7 +844,7 @@ CARS = [
         "brand": "Volkswagen",
         "category": "SUV",
         "price": "₹20,00,000",
-        "image": "/static/images/car22.jpg",
+        "image": "/static/images/cars/volkswagen-taigun.webp",
         "official_website": "https://www.volkswagen.com",
         "description": "German-engineered compact SUV with MQB platform, turbo-petrol power, and solid safety ratings.",
         "specs": {
@@ -800,7 +869,7 @@ CARS = [
         "brand": "Toyota",
         "category": "SUV",
         "price": "₹42,00,000",
-        "image": "/static/images/car23.jpg",
+        "image": "/static/images/cars/toyota-fortuner.webp",
         "official_website": "https://www.toyota.com",
         "description": "Premium ladder-frame SUV with commanding road presence, off-road ability, and refined cabin.",
         "specs": {
@@ -825,7 +894,7 @@ CARS = [
         "brand": "Land Rover",
         "category": "Off-roader",
         "price": "₹1,00,00,000",
-        "image": "/static/images/car24.jpg",
+        "image": "/static/images/cars/land-rover-defender-110.webp",
         "official_website": "https://www.landrover.com",
         "description": "Iconic off-road legend with modern luxury, Terrain Response, and go-anywhere capability.",
         "specs": {
@@ -850,7 +919,7 @@ CARS = [
         "brand": "Maruti Suzuki",
         "category": "Hatchback",
         "price": "₹6,50,000",
-        "image": "/static/images/car25.jpg",
+        "image": "/static/images/cars/maruti-suzuki-swift.webp",
         "official_website": "https://www.marutisuzuki.com",
         "description": "India's best-selling hatchback with peppy performance, great mileage, and affordable maintenance.",
         "specs": {
@@ -875,7 +944,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Hatchback",
         "price": "₹7,00,000",
-        "image": "/static/images/car26.jpg",
+        "image": "/static/images/cars/hyundai-i10-grand.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Premium hatchback with stylish design, feature-rich cabin, and efficient engine options.",
         "specs": {
@@ -900,7 +969,7 @@ CARS = [
         "brand": "Tata",
         "category": "Hatchback",
         "price": "₹8,00,000",
-        "image": "/static/images/car27.jpg",
+        "image": "/static/images/cars/tata-altroz.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Premium hatchback with 5-star safety rating, striking design, and spacious cabin.",
         "specs": {
@@ -925,7 +994,7 @@ CARS = [
         "brand": "Honda",
         "category": "Sedan",
         "price": "₹12,00,000",
-        "image": "/static/images/car28.jpg",
+        "image": "/static/images/cars/honda-city.webp",
         "official_website": "https://www.honda.com",
         "description": "Refined mid-size sedan with spacious cabin, strong engine, and Honda's renowned reliability.",
         "specs": {
@@ -950,7 +1019,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Sedan",
         "price": "₹11,00,000",
-        "image": "/static/images/car29.jpg",
+        "image": "/static/images/cars/hyundai-verna.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Stylish sedan with modern design, connected features, and efficient powertrains.",
         "specs": {
@@ -975,7 +1044,7 @@ CARS = [
         "brand": "Maruti Suzuki",
         "category": "Hatchback",
         "price": "₹7,50,000",
-        "image": "/static/images/car30.jpg",
+        "image": "/static/images/cars/maruti-suzuki-baleno.webp",
         "official_website": "https://www.marutisuzuki.com",
         "description": "Premium hatchback with Nexa dealership experience, good features, and refined engine.",
         "specs": {
@@ -1000,7 +1069,7 @@ CARS = [
         "brand": "Tata",
         "category": "SUV",
         "price": "₹7,00,000",
-        "image": "/static/images/car31.jpg",
+        "image": "/static/images/cars/tata-punch.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Micro SUV with SUV styling, 5-star safety rating, and urban-friendly dimensions.",
         "specs": {
@@ -1025,7 +1094,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "SUV",
         "price": "₹7,00,000",
-        "image": "/static/images/car32.jpg",
+        "image": "/static/images/cars/hyundai-exter.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Compact micro SUV with dashcam, sunroof, and Hyundai's connected car tech.",
         "specs": {
@@ -1050,7 +1119,7 @@ CARS = [
         "brand": "Mahindra",
         "category": "SUV",
         "price": "₹15,00,000",
-        "image": "/static/images/car33.jpg",
+        "image": "/static/images/cars/mahindra-scorpio-n.webp",
         "official_website": "https://www.mahindra.com",
         "description": "Bold SUV with powerful engine options, 4WD capability, and commanding road presence.",
         "specs": {
@@ -1075,7 +1144,7 @@ CARS = [
         "brand": "Toyota",
         "category": "SUV",
         "price": "₹12,00,000",
-        "image": "/static/images/car34.jpg",
+        "image": "/static/images/cars/toyota-urban-cruiser-hyryder.webp",
         "official_website": "https://www.toyota.com",
         "description": "Strong hybrid SUV with Toyota reliability, AWD option, and premium features.",
         "specs": {
@@ -1100,7 +1169,7 @@ CARS = [
         "brand": "Maruti Suzuki",
         "category": "SUV",
         "price": "₹12,00,000",
-        "image": "/static/images/car35.jpg",
+        "image": "/static/images/cars/maruti-suzuki-grand-vitara.webp",
         "official_website": "https://www.marutisuzuki.com",
         "description": "Nexa's mid-size SUV with strong hybrid tech, sunroof, and premium cabin.",
         "specs": {
@@ -1125,7 +1194,7 @@ CARS = [
         "brand": "Kia",
         "category": "SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car36.jpg",
+        "image": "/static/images/cars/kia-seltos-gtx.webp",
         "official_website": "https://www.kia.com",
         "description": "Premium compact SUV with bold design, connected features, and segment-first tech.",
         "specs": {
@@ -1150,7 +1219,7 @@ CARS = [
         "brand": "MG",
         "category": "SUV",
         "price": "₹12,00,000",
-        "image": "/static/images/car37.jpg",
+        "image": "/static/images/cars/mg-astor.webp",
         "official_website": "https://www.mgmotor.co.in",
         "description": "AI-powered SUV with personal AI assistant, panoramic sunroof, and ADAS Level 2.",
         "specs": {
@@ -1175,7 +1244,7 @@ CARS = [
         "brand": "Volkswagen",
         "category": "Sedan",
         "price": "₹13,00,000",
-        "image": "/static/images/car38.jpg",
+        "image": "/static/images/cars/volkswagen-virtus.webp",
         "official_website": "https://www.volkswagen.com",
         "description": "German-engineered sedan with MQB platform, turbo-petrol engines, and solid build quality.",
         "specs": {
@@ -1200,7 +1269,7 @@ CARS = [
         "brand": "Skoda",
         "category": "Sedan",
         "price": "₹13,00,000",
-        "image": "/static/images/car39.jpg",
+        "image": "/static/images/cars/skoda-slavia.webp",
         "official_website": "https://www.skoda-auto.com",
         "description": "European-styled sedan with turbo-petrol engines, spacious cabin, and solid build.",
         "specs": {
@@ -1225,7 +1294,7 @@ CARS = [
         "brand": "Honda",
         "category": "Sedan",
         "price": "₹19,00,000",
-        "image": "/static/images/car40.jpg",
+        "image": "/static/images/cars/honda-city-e-hev.webp",
         "official_website": "https://www.honda.com",
         "description": "Hybrid version of Honda City with strong hybrid tech, excellent mileage, and refined drive.",
         "specs": {
@@ -1250,7 +1319,7 @@ CARS = [
         "brand": "Tata",
         "category": "SUV",
         "price": "₹12,00,000",
-        "image": "/static/images/car41.jpg",
+        "image": "/static/images/cars/tata-curvv.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Coupe SUV with striking design, EV and ICE options, and Tata's safety pedigree.",
         "specs": {
@@ -1275,7 +1344,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car42.jpg",
+        "image": "/static/images/cars/hyundai-creta-n-line.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Sporty version of Creta with turbo-petrol engine, DCT, and N Line styling cues.",
         "specs": {
@@ -1300,7 +1369,7 @@ CARS = [
         "brand": "Maruti Suzuki",
         "category": "Hatchback",
         "price": "₹6,00,000",
-        "image": "/static/images/car43.jpg",
+        "image": "/static/images/cars/maruti-suzuki-wagon-r.webp",
         "official_website": "https://www.marutisuzuki.com",
         "description": "Tall-boy hatchback with spacious interior, good visibility, and affordable running costs.",
         "specs": {
@@ -1325,7 +1394,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Hatchback",
         "price": "₹5,00,000",
-        "image": "/static/images/car44.jpg",
+        "image": "/static/images/cars/hyundai-santro.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Entry-level hatchback with modern design, touchscreen infotainment, and efficient engine.",
         "specs": {
@@ -1350,7 +1419,7 @@ CARS = [
         "brand": "Tata",
         "category": "Hatchback",
         "price": "₹6,00,000",
-        "image": "/static/images/car45.jpg",
+        "image": "/static/images/cars/tata-tiago.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Compact hatchback with solid build quality, stylish design, and feature-rich cabin.",
         "specs": {
@@ -1375,7 +1444,7 @@ CARS = [
         "brand": "Honda",
         "category": "Sedan",
         "price": "₹8,00,000",
-        "image": "/static/images/car46.jpg",
+        "image": "/static/images/cars/honda-amaze.webp",
         "official_website": "https://www.honda.com",
         "description": "Compact sedan with spacious cabin, CVT option, and Honda's renowned reliability.",
         "specs": {
@@ -1400,7 +1469,7 @@ CARS = [
         "brand": "Renault",
         "category": "SUV",
         "price": "₹7,00,000",
-        "image": "/static/images/car47.jpg",
+        "image": "/static/images/cars/renault-kiger.webp",
         "official_website": "https://www.renault.com",
         "description": "Stylish compact SUV with turbo-petrol engine, connected features, and competitive pricing.",
         "specs": {
@@ -1425,7 +1494,7 @@ CARS = [
         "brand": "Nissan",
         "category": "SUV",
         "price": "₹7,00,000",
-        "image": "/static/images/car48.jpg",
+        "image": "/static/images/cars/nissan-magnite.webp",
         "official_website": "https://www.nissan.com",
         "description": "Compact SUV with bold styling, turbo-petrol engine, and Nissan's global platform.",
         "specs": {
@@ -1450,7 +1519,7 @@ CARS = [
         "brand": "Mahindra",
         "category": "SUV",
         "price": "₹10,00,000",
-        "image": "/static/images/car49.jpg",
+        "image": "/static/images/cars/mahindra-xuv300.webp",
         "official_website": "https://www.mahindra.com",
         "description": "Sub-compact SUV with strong build, turbo-petrol and diesel options, and safety features.",
         "specs": {
@@ -1475,7 +1544,7 @@ CARS = [
         "brand": "Tata",
         "category": "SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car50.jpg",
+        "image": "/static/images/cars/tata-safari.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Bold 6/7-seater SUV with Impact 2.0 design, ADAS, and strong road presence.",
         "specs": {
@@ -1500,7 +1569,7 @@ CARS = [
         "brand": "MG",
         "category": "SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car51.jpg",
+        "image": "/static/images/cars/mg-hector-plus.webp",
         "official_website": "https://www.mgmotor.co.in",
         "description": "6/7-seater SUV with large touchscreen, sunroof, and i-SMART connected tech.",
         "specs": {
@@ -1525,7 +1594,7 @@ CARS = [
         "brand": "Kia",
         "category": "MPV",
         "price": "₹12,00,000",
-        "image": "/static/images/car52.jpg",
+        "image": "/static/images/cars/kia-carens.webp",
         "official_website": "https://www.kia.com",
         "description": "Stylish MPV with SUV-like design, connected features, and flexible seating options.",
         "specs": {
@@ -1550,7 +1619,7 @@ CARS = [
         "brand": "Toyota",
         "category": "MPV",
         "price": "₹20,00,000",
-        "image": "/static/images/car53.jpg",
+        "image": "/static/images/cars/toyota-innova-hycross.webp",
         "official_website": "https://www.toyota.com",
         "description": "Premium MPV with strong hybrid tech, spacious cabin, and Toyota reliability.",
         "specs": {
@@ -1575,7 +1644,7 @@ CARS = [
         "brand": "Kia",
         "category": "SUV",
         "price": "₹9,00,000",
-        "image": "/static/images/car54.jpg",
+        "image": "/static/images/cars/kia-sonet.webp",
         "official_website": "https://www.kia.com",
         "description": "Compact SUV with bold design, connected features, and multiple engine options.",
         "specs": {
@@ -1600,7 +1669,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "SUV",
         "price": "₹32,00,000",
-        "image": "/static/images/car55.jpg",
+        "image": "/static/images/cars/hyundai-tucson.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Premium SUV with parametric design, ADAS Level 2, and powerful engine options.",
         "specs": {
@@ -1625,7 +1694,7 @@ CARS = [
         "brand": "Volvo",
         "category": "Luxury SUV",
         "price": "₹95,00,000",
-        "image": "/static/images/car56.jpg",
+        "image": "/static/images/cars/volvo-xc90.webp",
         "official_website": "https://www.volvocars.com",
         "description": "Swedish luxury SUV with hybrid tech, safety-first approach, and premium craftsmanship.",
         "specs": {
@@ -1650,7 +1719,7 @@ CARS = [
         "brand": "BMW",
         "category": "Luxury SUV",
         "price": "₹95,00,000",
-        "image": "/static/images/car57.jpg",
+        "image": "/static/images/cars/bmw-x5.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's flagship SUV with powerful engines, luxury features, and advanced driving dynamics.",
         "specs": {
@@ -1675,7 +1744,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Luxury SUV",
         "price": "₹1,00,00,000",
-        "image": "/static/images/car58.jpg",
+        "image": "/static/images/cars/mercedes-benz-gle.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "Luxury SUV with MBUX Hyperscreen, air suspension, and Mercedes-Benz refinement.",
         "specs": {
@@ -1700,7 +1769,7 @@ CARS = [
         "brand": "Audi",
         "category": "Luxury SUV",
         "price": "₹1,30,00,000",
-        "image": "/static/images/car59.jpg",
+        "image": "/static/images/cars/audi-q8.webp",
         "official_website": "https://www.audi.com",
         "description": "Luxury coupe SUV with quattro AWD, virtual cockpit, and Audi's premium craftsmanship.",
         "specs": {
@@ -1725,7 +1794,7 @@ CARS = [
         "brand": "Lexus",
         "category": "Luxury SUV",
         "price": "₹1,10,00,000",
-        "image": "/static/images/car60.jpg",
+        "image": "/static/images/cars/lexus-rx.webp",
         "official_website": "https://www.lexus.com",
         "description": "Lexus luxury SUV with hybrid tech, exceptional craftsmanship, and refined ride quality.",
         "specs": {
@@ -1750,7 +1819,7 @@ CARS = [
         "brand": "Ferrari",
         "category": "Supercar",
         "price": "₹5,20,00,000",
-        "image": "/static/images/car61.jpg",
+        "image": "/static/images/cars/ferrari-812-superfast.webp",
         "official_website": "https://www.ferrari.com",
         "description": "Ferrari's flagship V12 grand tourer with 800 hp and breathtaking performance.",
         "specs": {
@@ -1775,7 +1844,7 @@ CARS = [
         "brand": "Ferrari",
         "category": "Supercar",
         "price": "₹7,50,00,000",
-        "image": "/static/images/car62.jpg",
+        "image": "/static/images/cars/ferrari-sf90-stradale.webp",
         "official_website": "https://www.ferrari.com",
         "description": "Ferrari's first plug-in hybrid supercar with 1,000 hp combined output.",
         "specs": {
@@ -1800,7 +1869,7 @@ CARS = [
         "brand": "Lamborghini",
         "category": "Supercar",
         "price": "₹6,50,00,000",
-        "image": "/static/images/car63.jpg",
+        "image": "/static/images/cars/lamborghini-aventador-svj.webp",
         "official_website": "https://www.lamborghini.com",
         "description": "The ultimate Lamborghini V12 supercar with ALA aerodynamics and track performance.",
         "specs": {
@@ -1825,7 +1894,7 @@ CARS = [
         "brand": "McLaren",
         "category": "Supercar",
         "price": "₹4,80,00,000",
-        "image": "/static/images/car64.jpg",
+        "image": "/static/images/cars/mclaren-720s.webp",
         "official_website": "https://www.mclaren.com",
         "description": "British supercar with twin-turbo V8 and carbon fiber monocage construction.",
         "specs": {
@@ -1850,7 +1919,7 @@ CARS = [
         "brand": "Porsche",
         "category": "Supercar",
         "price": "₹2,50,00,000",
-        "image": "/static/images/car65.jpg",
+        "image": "/static/images/cars/porsche-911-turbo-s.webp",
         "official_website": "https://www.porsche.com",
         "description": "Porsche's ultimate 911 with turbocharged flat-six and AWD performance.",
         "specs": {
@@ -1875,7 +1944,7 @@ CARS = [
         "brand": "Audi",
         "category": "Supercar",
         "price": "₹2,30,00,000",
-        "image": "/static/images/car66.jpg",
+        "image": "/static/images/cars/audi-r8.webp",
         "official_website": "https://www.audi.com",
         "description": "Audi's mid-engine supercar with naturally aspirated V10 and quattro AWD.",
         "specs": {
@@ -1900,7 +1969,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Supercar",
         "price": "₹4,50,00,000",
-        "image": "/static/images/car67.jpg",
+        "image": "/static/images/cars/mercedes-amg-gt-black-series.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "Track-focused AMG with 730 hp V8 and extreme aerodynamics.",
         "specs": {
@@ -1925,7 +1994,7 @@ CARS = [
         "brand": "Chevrolet",
         "category": "Supercar",
         "price": "₹1,40,00,000",
-        "image": "/static/images/car68.jpg",
+        "image": "/static/images/cars/chevrolet-corvette-c8-z06.webp",
         "official_website": "https://www.chevrolet.com",
         "description": "Mid-engine American supercar with flat-plane crank V8.",
         "specs": {
@@ -1950,7 +2019,7 @@ CARS = [
         "brand": "Rolls-Royce",
         "category": "Luxury Sedan",
         "price": "₹9,50,00,000",
-        "image": "/static/images/car69.jpg",
+        "image": "/static/images/cars/rolls-royce-phantom.webp",
         "official_website": "https://www.rolls-royce.com",
         "description": "The ultimate luxury sedan with handcrafted craftsmanship and V12 power.",
         "specs": {
@@ -1975,7 +2044,7 @@ CARS = [
         "brand": "Bentley",
         "category": "Luxury Sedan",
         "price": "₹3,80,00,000",
-        "image": "/static/images/car70.jpg",
+        "image": "/static/images/cars/bentley-flying-spur.webp",
         "official_website": "https://www.bentleymotors.com",
         "description": "British luxury grand tourer with W12 power and opulent interior.",
         "specs": {
@@ -2000,7 +2069,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Luxury Sedan",
         "price": "₹2,80,00,000",
-        "image": "/static/images/car71.jpg",
+        "image": "/static/images/cars/mercedes-maybach-s-class.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "Ultra-luxury sedan with executive rear seating and V8 power.",
         "specs": {
@@ -2025,7 +2094,7 @@ CARS = [
         "brand": "BMW",
         "category": "Luxury Sedan",
         "price": "₹2,10,00,000",
-        "image": "/static/images/car72.jpg",
+        "image": "/static/images/cars/bmw-7-series.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's flagship luxury sedan with hybrid tech and executive comfort.",
         "specs": {
@@ -2050,7 +2119,7 @@ CARS = [
         "brand": "Audi",
         "category": "Luxury Sedan",
         "price": "₹1,70,00,000",
-        "image": "/static/images/car73.jpg",
+        "image": "/static/images/cars/audi-a8-l.webp",
         "official_website": "https://www.audi.com",
         "description": "Audi's flagship luxury sedan with quattro AWD and advanced tech.",
         "specs": {
@@ -2075,7 +2144,7 @@ CARS = [
         "brand": "Lexus",
         "category": "Luxury Sedan",
         "price": "₹2,00,00,000",
-        "image": "/static/images/car74.jpg",
+        "image": "/static/images/cars/lexus-ls-500h.webp",
         "official_website": "https://www.lexus.com",
         "description": "Japanese luxury hybrid sedan with exceptional craftsmanship.",
         "specs": {
@@ -2100,7 +2169,7 @@ CARS = [
         "brand": "Tesla",
         "category": "Electric SUV",
         "price": "₹1,90,00,000",
-        "image": "/static/images/car75.jpg",
+        "image": "/static/images/cars/tesla-model-x-plaid.webp",
         "official_website": "https://www.tesla.com",
         "description": "Electric SUV with falcon-wing doors and tri-motor performance.",
         "specs": {
@@ -2125,7 +2194,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Electric SUV",
         "price": "₹1,60,00,000",
-        "image": "/static/images/car76.jpg",
+        "image": "/static/images/cars/mercedes-benz-eqs-suv.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "Luxury electric SUV with MBUX Hyperscreen and long range.",
         "specs": {
@@ -2150,7 +2219,7 @@ CARS = [
         "brand": "BMW",
         "category": "Electric Sedan",
         "price": "₹1,90,00,000",
-        "image": "/static/images/car77.jpg",
+        "image": "/static/images/cars/bmw-i7.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's flagship electric luxury sedan with BMW iDrive and luxury features.",
         "specs": {
@@ -2175,7 +2244,7 @@ CARS = [
         "brand": "Lucid",
         "category": "Electric Sedan",
         "price": "₹2,50,00,000",
-        "image": "/static/images/car78.jpg",
+        "image": "/static/images/cars/lucid-air-sapphire.webp",
         "official_website": "https://lucidmotors.com",
         "description": "American electric sedan with 1,200+ hp and record-setting range.",
         "specs": {
@@ -2200,7 +2269,7 @@ CARS = [
         "brand": "Porsche",
         "category": "Electric Sedan",
         "price": "₹2,30,00,000",
-        "image": "/static/images/car79.jpg",
+        "image": "/static/images/cars/porsche-taycan-turbo-s.webp",
         "official_website": "https://www.porsche.com",
         "description": "Porsche's first electric sports sedan with 800V architecture.",
         "specs": {
@@ -2225,7 +2294,7 @@ CARS = [
         "brand": "BMW",
         "category": "Sports Coupe",
         "price": "₹1,80,00,000",
-        "image": "/static/images/car80.jpg",
+        "image": "/static/images/cars/bmw-m3-competition.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's ultimate M3 with twin-turbo inline-six and M xDrive.",
         "specs": {
@@ -2250,7 +2319,7 @@ CARS = [
         "brand": "Mercedes-Benz",
         "category": "Sports Coupe",
         "price": "₹1,40,00,000",
-        "image": "/static/images/car81.jpg",
+        "image": "/static/images/cars/mercedes-amg-c63-s.webp",
         "official_website": "https://www.mercedes-benz.com",
         "description": "AMG's compact performance sedan with hybrid V4 power.",
         "specs": {
@@ -2275,7 +2344,7 @@ CARS = [
         "brand": "Audi",
         "category": "Sports Coupe",
         "price": "₹1,20,00,000",
-        "image": "/static/images/car82.jpg",
+        "image": "/static/images/cars/audi-rs5.webp",
         "official_website": "https://www.audi.com",
         "description": "Audi's performance coupe with twin-turbo V6 and quattro AWD.",
         "specs": {
@@ -2300,7 +2369,7 @@ CARS = [
         "brand": "Ford",
         "category": "Muscle Coupe",
         "price": "₹1,50,00,000",
-        "image": "/static/images/car83.jpg",
+        "image": "/static/images/cars/ford-mustang-shelby-gt500.webp",
         "official_website": "https://www.ford.com",
         "description": "Ultimate Mustang with supercharged V8 and track performance.",
         "specs": {
@@ -2325,7 +2394,7 @@ CARS = [
         "brand": "Dodge",
         "category": "Muscle Coupe",
         "price": "₹1,10,00,000",
-        "image": "/static/images/car84.jpg",
+        "image": "/static/images/cars/dodge-challenger-srt-hellcat.webp",
         "official_website": "https://www.dodge.com",
         "description": "American muscle with supercharged HEMI V8 and raw power.",
         "specs": {
@@ -2350,7 +2419,7 @@ CARS = [
         "brand": "Lamborghini",
         "category": "Luxury SUV",
         "price": "₹4,50,00,000",
-        "image": "/static/images/car85.jpg",
+        "image": "/static/images/cars/lamborghini-urus.webp",
         "official_website": "https://www.lamborghini.com",
         "description": "Lamborghini's super SUV with V8 power and exotic styling.",
         "specs": {
@@ -2375,7 +2444,7 @@ CARS = [
         "brand": "Aston Martin",
         "category": "Sports Coupe",
         "price": "₹4,80,00,000",
-        "image": "/static/images/car86.jpg",
+        "image": "/static/images/cars/aston-martin-db12.webp",
         "official_website": "https://www.astonmartin.com",
         "description": "British grand tourer with twin-turbo V8 and timeless design.",
         "specs": {
@@ -2400,7 +2469,7 @@ CARS = [
         "brand": "Maserati",
         "category": "Supercar",
         "price": "₹3,80,00,000",
-        "image": "/static/images/car87.jpg",
+        "image": "/static/images/cars/maserati-mc20.webp",
         "official_website": "https://www.maserati.com",
         "description": "Maserati's modern supercar with Nettuno V6 and carbon fiber tub.",
         "specs": {
@@ -2425,7 +2494,7 @@ CARS = [
         "brand": "Jaguar",
         "category": "Sports Coupe",
         "price": "₹1,10,00,000",
-        "image": "/static/images/car88.jpg",
+        "image": "/static/images/cars/jaguar-f-type-r.webp",
         "official_website": "https://www.jaguar.com",
         "description": "British sports car with supercharged V8 and agile handling.",
         "specs": {
@@ -2450,7 +2519,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Electric Crossover",
         "price": "₹45,00,000",
-        "image": "/static/images/car89.jpg",
+        "image": "/static/images/cars/hyundai-ioniq-5-n.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Hyundai's performance electric crossover with 601 hp and track mode.",
         "specs": {
@@ -2475,7 +2544,7 @@ CARS = [
         "brand": "Kia",
         "category": "Electric Crossover",
         "price": "₹65,00,000",
-        "image": "/static/images/car90.jpg",
+        "image": "/static/images/cars/kia-ev6-gt.webp",
         "official_website": "https://www.kia.com",
         "description": "Kia's performance electric crossover with dual-motor AWD.",
         "specs": {
@@ -2500,7 +2569,7 @@ CARS = [
         "brand": "MG",
         "category": "Electric Crossover",
         "price": "₹60,00,000",
-        "image": "/static/images/car91.jpg",
+        "image": "/static/images/cars/mg-cyberster.webp",
         "official_website": "https://www.mgmotor.co.in",
         "description": "MG's electric roadster with retro-futuristic design and performance.",
         "specs": {
@@ -2525,7 +2594,7 @@ CARS = [
         "brand": "Tata",
         "category": "Electric SUV",
         "price": "₹18,00,000",
-        "image": "/static/images/car92.jpg",
+        "image": "/static/images/cars/tata-curvv-ev.webp",
         "official_website": "https://www.tatamotors.com",
         "description": "Tata's electric coupe SUV with modern design and long range.",
         "specs": {
@@ -2550,7 +2619,7 @@ CARS = [
         "brand": "Mahindra",
         "category": "Electric SUV",
         "price": "₹25,00,000",
-        "image": "/static/images/car93_1.jpg",
+        "image": "/static/images/cars/bmw-ix.webp",
         "official_website": "https://www.mahindra.com",
         "description": "Mahindra's electric SUV with modern design and Indian capability.",
         "specs": {
@@ -2575,7 +2644,7 @@ CARS = [
         "brand": "Toyota",
         "category": "SUV",
         "price": "₹2,20,00,000",
-        "image": "/static/images/car94.jpg",
+        "image": "/static/images/cars/toyota-land-cruiser-300.webp",
         "official_website": "https://www.toyota.com",
         "description": "Toyota's legendary off-road SUV with V6 twin-turbo power.",
         "specs": {
@@ -2600,7 +2669,7 @@ CARS = [
         "brand": "Jeep",
         "category": "Off-roader",
         "price": "₹65,00,000",
-        "image": "/static/images/car95.jpg",
+        "image": "/static/images/cars/jeep-wrangler-rubicon.webp",
         "official_website": "https://www.jeep.com",
         "description": "Iconic off-roader with rock-trac 4WD and removable doors.",
         "specs": {
@@ -2625,7 +2694,7 @@ CARS = [
         "brand": "Force",
         "category": "Off-roader",
         "price": "₹15,00,000",
-        "image": "/static/images/car96.jpg",
+        "image": "/static/images/cars/force-gurkha.webp",
         "official_website": "https://www.forcemotors.com",
         "description": "Indian off-roader with genuine 4x4 and rugged design.",
         "specs": {
@@ -2650,7 +2719,7 @@ CARS = [
         "brand": "Isuzu",
         "category": "Off-roader",
         "price": "₹22,00,000",
-        "image": "/static/images/car97.jpg",
+        "image": "/static/images/cars/isuzu-v-cross.webp",
         "official_website": "https://www.isuzu.com",
         "description": "Lifestyle pickup with off-road capability and Isuzu diesel.",
         "specs": {
@@ -2675,7 +2744,7 @@ CARS = [
         "brand": "Porsche",
         "category": "Luxury SUV",
         "price": "₹2,70,00,000",
-        "image": "/static/images/car98.jpg",
+        "image": "/static/images/cars/porsche-cayenne-turbo-gt.webp",
         "official_website": "https://www.porsche.com",
         "description": "Porsche's high-performance SUV with twin-turbo V8.",
         "specs": {
@@ -2700,7 +2769,7 @@ CARS = [
         "brand": "BMW",
         "category": "Luxury SUV",
         "price": "₹1,50,00,000",
-        "image": "/static/images/car99.jpg",
+        "image": "/static/images/cars/bmw-x7-m60i.webp",
         "official_website": "https://www.bmw.com",
         "description": "BMW's flagship 7-seater luxury SUV with V8 power.",
         "specs": {
@@ -2725,7 +2794,7 @@ CARS = [
         "brand": "Land Rover",
         "category": "Luxury SUV",
         "price": "₹2,50,00,000",
-        "image": "/static/images/car100.jpg",
+        "image": "/static/images/cars/range-rover-sv.webp",
         "official_website": "https://www.landrover.com",
         "description": "Land Rover's ultimate luxury SUV with SV craftsmanship and off-road ability.",
         "specs": {
@@ -2750,7 +2819,7 @@ CARS = [
         "brand": "Tesla",
         "category": "Electric Sedan",
         "price": "₹60,00,000",
-        "image": "/static/images/car101_1.jpg",
+        "image": "/static/images/cars/tesla-model-s-plaid.webp",
         "official_website": "https://www.tesla.com",
         "description": "Tesla's volume electric sedan with minimalist cabin, over-the-air updates, and long range.",
         "specs": {
@@ -2775,7 +2844,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Electric Sedan",
         "price": "₹58,00,000",
-        "image": "/static/images/car102_1.jpg",
+        "image": "/static/images/cars/audi-q7.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Streamlined electric streamliner with 800V charging and exceptional aerodynamics.",
         "specs": {
@@ -2800,7 +2869,7 @@ CARS = [
         "brand": "Hyundai",
         "category": "Electric Crossover",
         "price": "₹46,00,000",
-        "image": "/static/images/car103_1.jpg",
+        "image": "/static/images/cars/hyundai-kona-electric.webp",
         "official_website": "https://www.hyundai.com",
         "description": "Compact electric SUV with a long-range battery pack and sharp, modern styling.",
         "specs": {
@@ -2825,7 +2894,7 @@ CARS = [
         "brand": "MG",
         "category": "Electric Crossover",
         "price": "₹28,00,000",
-        "image": "/static/images/car104_1.jpg",
+        "image": "/static/images/cars/mg-zs-ev.webp",
         "official_website": "https://www.mgmotor.co.in",
         "description": "Affordable electric crossover with connected tech and practical family packaging.",
         "specs": {
@@ -2850,7 +2919,7 @@ CARS = [
         "brand": "Chevrolet",
         "category": "Muscle Coupe",
         "price": "₹95,00,000",
-        "image": "/static/images/car105_1.jpg",
+        "image": "/static/images/cars/chevrolet-camaro-ss.webp",
         "official_website": "https://www.chevrolet.com",
         "description": "American pony car with a 6.2-litre V8 and track-capable chassis.",
         "specs": {
@@ -2875,7 +2944,7 @@ CARS = [
         "brand": "Dodge",
         "category": "Muscle Coupe",
         "price": "₹1,05,00,000",
-        "image": "/static/images/car106_1.jpg",
+        "image": "/static/images/cars/dodge-challenger-r-t.webp",
         "official_website": "https://www.dodge.com",
         "description": "Classic American muscle with a HEMI V8 and unmistakable wide-body presence.",
         "specs": {
@@ -2900,7 +2969,7 @@ CARS = [
         "brand": "Kia",
         "category": "MPV",
         "price": "₹45,00,000",
-        "image": "/static/images/car107_1.jpg",
+        "image": "/static/images/cars/kia-carnival.webp",
         "official_website": "https://www.kia.com",
         "description": "Premium people-mover with lounge-like seating, flexible space, and diesel power.",
         "specs": {
@@ -2925,7 +2994,7 @@ CARS = [
         "brand": "Toyota",
         "category": "MPV",
         "price": "₹1,20,00,000",
-        "image": "/static/images/car108_1.jpg",
+        "image": "/static/images/cars/toyota-vellfire.webp",
         "official_website": "https://www.toyota.com",
         "description": "Luxury MPV chauffeur favourite with hybrid power and executive rear cabin.",
         "specs": {
@@ -2950,7 +3019,7 @@ CARS = [
         "brand": "BYD",
         "category": "Electric Sedan",
         "price": "₹45,00,000",
-        "image": "/static/images/car109_1.jpg",
+        "image": "/static/images/cars/byd-seal.webp",
         "official_website": "https://www.byd.com",
         "description": "Blade Battery electric sedan with 700 km range and 530 hp dual-motor drive.",
         "specs": {
@@ -2975,7 +3044,7 @@ CARS = [
         "brand": "BYD",
         "category": "Electric SUV",
         "price": "₹33,00,000",
-        "image": "/static/images/car110_1.jpg",
+        "image": "/static/images/cars/kia-ev6.webp",
         "official_website": "https://www.byd.com",
         "description": "Compact electric SUV with a 480 km range and 201 hp single motor.",
         "specs": {
@@ -3000,7 +3069,7 @@ CARS = [
         "brand": "Citroen",
         "category": "SUV",
         "price": "₹32,00,000",
-        "image": "/static/images/car111_1.jpg",
+        "image": "/static/images/cars/citroen-c5-aircross.webp",
         "official_website": "https://www.citroen.com",
         "description": "Comfort-focused SUV with Advanced Comfort suspension and a turbo diesel.",
         "specs": {
@@ -3025,7 +3094,7 @@ CARS = [
         "brand": "Peugeot",
         "category": "SUV",
         "price": "₹38,00,000",
-        "image": "/static/images/car112_1.jpg",
+        "image": "/static/images/cars/peugeot-3008.webp",
         "official_website": "https://www.peugeot.com",
         "description": "i-Cockpit SUV with a 1.6-litre turbo and a plug-in hybrid option.",
         "specs": {
@@ -3050,7 +3119,7 @@ CARS = [
         "brand": "Genesis",
         "category": "Luxury SUV",
         "price": "₹95,00,000",
-        "image": "/static/images/car113_1.jpg",
+        "image": "/static/images/cars/genesis-gv80.webp",
         "official_website": "https://www.genesis.com",
         "description": "Korean luxury SUV with a twin-turbo V6 and Nappa leather cabin.",
         "specs": {
@@ -3075,7 +3144,7 @@ CARS = [
         "brand": "Genesis",
         "category": "Luxury Sedan",
         "price": "₹1,20,00,000",
-        "image": "/static/images/car114_1.jpg",
+        "image": "/static/images/cars/genesis-g90.webp",
         "official_website": "https://www.genesis.com",
         "description": "Flagship rear-drive luxury sedan with executive rear seats.",
         "specs": {
@@ -3100,7 +3169,7 @@ CARS = [
         "brand": "Nissan",
         "category": "Sports Coupe",
         "price": "₹85,00,000",
-        "image": "/static/images/car115_1.jpg",
+        "image": "/static/images/cars/nissan-z.webp",
         "official_website": "https://www.nissan.com",
         "description": "Retro-modern sports coupe with a twin-turbo V6 and manual option.",
         "specs": {
@@ -3125,7 +3194,7 @@ CARS = [
         "brand": "Toyota",
         "category": "Sports Coupe",
         "price": "₹72,00,000",
-        "image": "/static/images/car116_1.jpg",
+        "image": "/static/images/cars/toyota-gr-supra.webp",
         "official_website": "https://www.toyota.com",
         "description": "Front-engine rear-drive sports car with a 382 hp turbo straight-six.",
         "specs": {
@@ -3150,7 +3219,7 @@ CARS = [
         "brand": "Jeep",
         "category": "Luxury SUV",
         "price": "₹78,00,000",
-        "image": "/static/images/car117_1.jpg",
+        "image": "/static/images/cars/jeep-grand-cherokee.webp",
         "official_website": "https://www.jeep.com",
         "description": "Refined American SUV with air suspension and off-road hardware.",
         "specs": {
@@ -3175,7 +3244,7 @@ CARS = [
         "brand": "Ford",
         "category": "Off-roader",
         "price": "₹68,00,000",
-        "image": "/static/images/car118_1.jpg",
+        "image": "/static/images/cars/ford-bronco.webp",
         "official_website": "https://www.ford.com",
         "description": "Iconic 4x4 with removable roof and doors, built for serious trails.",
         "specs": {
@@ -3204,7 +3273,7 @@ BIKES = [
         "brand": "Ducati",
         "category": "Superbike",
         "price": "₹1,10,00,000",
-        "image": "/static/images/bike1_1.jpg",
+        "image": "/static/images/bikes/ducati-panigale-v4.webp",
         "official_website": "https://www.ducati.com",
         "description": "Desmosedici Stradale V4 power in a track weapon with winglets and race-bred electronics.",
         "specs": {
@@ -3229,7 +3298,7 @@ BIKES = [
         "brand": "Ducati",
         "category": "Superbike",
         "price": "₹42,00,000",
-        "image": "/static/images/bike2_1.jpg",
+        "image": "/static/images/bikes/ducati-panigale-v2.webp",
         "official_website": "https://www.ducati.com",
         "description": "Lightweight superbike with a 890 cc V2, built to be flickable and forgiving.",
         "specs": {
@@ -3254,7 +3323,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Superbike",
         "price": "₹38,00,000",
-        "image": "/static/images/bike3_1.jpg",
+        "image": "/static/images/bikes/ktm-1390-super-duke-r.webp",
         "official_website": "https://www.ktm.com",
         "description": "The Beast: 1,350 cc V-twin hyper naked with 190 hp and savage torque.",
         "specs": {
@@ -3279,7 +3348,7 @@ BIKES = [
         "brand": "BMW",
         "category": "Superbike",
         "price": "₹52,00,000",
-        "image": "/static/images/bike4_1.jpg",
+        "image": "/static/images/bikes/bmw-m-1000-rr.webp",
         "official_website": "https://www.bmw.com",
         "description": "Homologation special with carbon wheels and 212 hp inline-four.",
         "specs": {
@@ -3304,7 +3373,7 @@ BIKES = [
         "brand": "Kawasaki",
         "category": "Superbike",
         "price": "₹32,00,000",
-        "image": "/static/images/bike5_1.jpg",
+        "image": "/static/images/bikes/kawasaki-ninja-zx-10r.webp",
         "official_website": "https://www.kawasaki.com",
         "description": "WSBK-derived litre bike with a ram-air intake and razor-sharp front end.",
         "specs": {
@@ -3329,7 +3398,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Superbike",
         "price": "₹30,00,000",
-        "image": "/static/images/bike6_1.jpg",
+        "image": "/static/images/bikes/yamaha-yzf-r1.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Crossplane-crank inline-four with MotoGP-derived electronics.",
         "specs": {
@@ -3354,7 +3423,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Superbike",
         "price": "₹28,00,000",
-        "image": "/static/images/bike7_1.jpg",
+        "image": "/static/images/bikes/honda-cbr1000rr-r-fireblade.webp",
         "official_website": "https://www.honda.com",
         "description": "Pure litre-class supersport with a 217 hp inline-four and aero winglets.",
         "specs": {
@@ -3379,7 +3448,7 @@ BIKES = [
         "brand": "Aprilia",
         "category": "Superbike",
         "price": "₹45,00,000",
-        "image": "/static/images/bike8_1.jpg",
+        "image": "/static/images/bikes/aprilia-rsv4-factory.webp",
         "official_website": "https://www.aprilia.com",
         "description": "V4 litre bike with a race-derived chassis and six ride modes.",
         "specs": {
@@ -3404,7 +3473,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Superbike",
         "price": "₹20,00,000",
-        "image": "/static/images/bike9_1.jpg",
+        "image": "/static/images/bikes/suzuki-hayabusa.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "The legendary hyper sport tourer with 190 hp and effortless top-end.",
         "specs": {
@@ -3429,7 +3498,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Street",
         "price": "₹3,20,000",
-        "image": "/static/images/bike10_1.jpg",
+        "image": "/static/images/bikes/ktm-390-duke.webp",
         "official_website": "https://www.ktm.com",
         "description": "The corner rocket: 399 cc single with aggressive streetfighter styling.",
         "specs": {
@@ -3454,7 +3523,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Street",
         "price": "₹2,60,000",
-        "image": "/static/images/bike11_1.jpg",
+        "image": "/static/images/bikes/ktm-250-duke.webp",
         "official_website": "https://www.ktm.com",
         "description": "Lightweight street bike with a punchy 250 cc engine and sharp handling.",
         "specs": {
@@ -3479,7 +3548,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Street",
         "price": "₹1,50,000",
-        "image": "/static/images/bike12_1.jpg",
+        "image": "/static/images/bikes/bajaj-pulsar-n250.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "Affordable streetfighter with USD forks and a torquey 250 cc engine.",
         "specs": {
@@ -3504,7 +3573,7 @@ BIKES = [
         "brand": "TVS",
         "category": "Street",
         "price": "₹2,70,000",
-        "image": "/static/images/bike13_1.jpg",
+        "image": "/static/images/bikes/tvs-apache-rtr-310.webp",
         "official_website": "https://www.tvsmotor.com",
         "description": "Race-tuned 312 cc street bike with adjustable suspension and ride modes.",
         "specs": {
@@ -3529,7 +3598,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Street",
         "price": "₹1,80,000",
-        "image": "/static/images/bike14_1.jpg",
+        "image": "/static/images/bikes/yamaha-mt-15-v2.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Hyper naked with a 155 cc VVA engine and sharp LED styling.",
         "specs": {
@@ -3554,7 +3623,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Cruiser",
         "price": "₹2,20,000",
-        "image": "/static/images/bike15_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-classic-350.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Timeless post-war styling with the torquey J-series 350 engine.",
         "specs": {
@@ -3579,7 +3648,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Cruiser",
         "price": "₹1,95,000",
-        "image": "/static/images/bike16_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-hunter-350.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Lightest modern Royal Enfield, built for city streets and quick flicks.",
         "specs": {
@@ -3604,7 +3673,7 @@ BIKES = [
         "brand": "Harley-Davidson",
         "category": "Cruiser",
         "price": "₹2,80,000",
-        "image": "/static/images/bike17_1.jpg",
+        "image": "/static/images/bikes/harley-davidson-x440.webp",
         "official_website": "https://www.harley-davidson.com",
         "description": "India-made 440 cc cruiser with V-twin character and modern tech.",
         "specs": {
@@ -3629,7 +3698,7 @@ BIKES = [
         "brand": "Triumph",
         "category": "Cruiser",
         "price": "₹2,40,000",
-        "image": "/static/images/bike18_1.jpg",
+        "image": "/static/images/bikes/triumph-speed-400.webp",
         "official_website": "https://www.triumphmotorcycles.com",
         "description": "British roadster with a 400 cc engine and timeless naked styling.",
         "specs": {
@@ -3654,7 +3723,7 @@ BIKES = [
         "brand": "Hero",
         "category": "Street",
         "price": "₹1,80,000",
-        "image": "/static/images/bike19_1.jpg",
+        "image": "/static/images/bikes/hero-xtreme-250r.webp",
         "official_website": "https://www.heromotocorp.com",
         "description": "Sharp faired 250 sportbike with USD forks and a refined engine.",
         "specs": {
@@ -3679,7 +3748,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Commuter",
         "price": "₹1,25,000",
-        "image": "/static/images/bike20_1.jpg",
+        "image": "/static/images/bikes/honda-sp-125.webp",
         "official_website": "https://www.honda.com",
         "description": "India's favourite 125 cc commuter with class-leading mileage.",
         "specs": {
@@ -3704,7 +3773,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Adventure",
         "price": "₹4,20,000",
-        "image": "/static/images/bike21_1.jpg",
+        "image": "/static/images/bikes/ktm-390-adventure.webp",
         "official_website": "https://www.ktm.com",
         "description": "Lightweight adventure bike with 200 mm ground clearance and cornering ABS.",
         "specs": {
@@ -3729,7 +3798,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Adventure",
         "price": "₹3,20,000",
-        "image": "/static/images/bike22_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-himalayan-450.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "India's go-to adventure tourer with a modern 450 cc liquid-cooled engine.",
         "specs": {
@@ -3754,7 +3823,7 @@ BIKES = [
         "brand": "BMW",
         "category": "Adventure",
         "price": "₹18,50,000",
-        "image": "/static/images/bike23_1.jpg",
+        "image": "/static/images/bikes/bmw-f-900-gs.webp",
         "official_website": "https://www.bmw.com",
         "description": "Middleweight adventure machine with a 895 cc parallel twin and TFT dash.",
         "specs": {
@@ -3779,7 +3848,7 @@ BIKES = [
         "brand": "Triumph",
         "category": "Roadster",
         "price": "₹9,50,000",
-        "image": "/static/images/bike24_1.jpg",
+        "image": "/static/images/bikes/triumph-speed-twin-900.webp",
         "official_website": "https://www.triumphmotorcycles.com",
         "description": "Modern-classic roadster with a high-torque 900 cc parallel twin.",
         "specs": {
@@ -3804,7 +3873,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Roadster",
         "price": "₹3,80,000",
-        "image": "/static/images/bike25_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-interceptor-650.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Air-oil cooled 650 twin in a timeless roadster silhouette.",
         "specs": {
@@ -3829,7 +3898,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Roadster",
         "price": "₹2,60,000",
-        "image": "/static/images/bike26_1.jpg",
+        "image": "/static/images/bikes/honda-cb350.webp",
         "official_website": "https://www.honda.com",
         "description": "Refined 350 cc roadster with the smooth eSP+ engine and assist clutch.",
         "specs": {
@@ -3854,7 +3923,7 @@ BIKES = [
         "brand": "Ultraviolette",
         "category": "Electric",
         "price": "₹3,80,000",
-        "image": "/static/images/bike27_1.jpg",
+        "image": "/static/images/bikes/ultraviolette-f77.webp",
         "official_website": "https://www.ultraviolette.com",
         "description": "High-performance electric sportbike with 207 km range and 155 km/h top speed.",
         "specs": {
@@ -3879,7 +3948,7 @@ BIKES = [
         "brand": "Revolt",
         "category": "Electric",
         "price": "₹1,80,000",
-        "image": "/static/images/bike28_1.jpg",
+        "image": "/static/images/bikes/revolt-rv400.webp",
         "official_website": "https://www.revoltmotors.com",
         "description": "AI-enabled electric motorcycle with swappable battery and customisable sound.",
         "specs": {
@@ -3904,7 +3973,7 @@ BIKES = [
         "brand": "Tork",
         "category": "Electric",
         "price": "₹2,60,000",
-        "image": "/static/images/bike29_1.jpg",
+        "image": "/static/images/bikes/tork-kratos-r.webp",
         "official_website": "https://www.torkmotors.com",
         "description": "India's first electric superbike with a carbon-fibre shell and 45 kW peak.",
         "specs": {
@@ -3929,7 +3998,7 @@ BIKES = [
         "brand": "Kawasaki",
         "category": "Superbike",
         "price": "₹1,20,00,000",
-        "image": "/static/images/bike30_1.jpg",
+        "image": "/static/images/bikes/kawasaki-ninja-h2.webp",
         "official_website": "https://www.kawasaki.com",
         "description": "Supercharged hyperbike, the closest thing to a street-legal race machine.",
         "specs": {
@@ -3954,7 +4023,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Commuter",
         "price": "₹85,000",
-        "image": "/static/images/bike31_1.jpg",
+        "image": "/static/images/bikes/honda-shine-125.webp",
         "official_website": "https://www.honda.com",
         "description": "Everyday 125 cc commuter with superb mileage and low running costs.",
         "specs": {
@@ -3979,7 +4048,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Cruiser",
         "price": "₹4,20,000",
-        "image": "/static/images/bike32_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-super-meteor-650.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Heavyweight cruiser with the 650 twin, stretched stance and tourer comfort.",
         "specs": {
@@ -4004,7 +4073,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Street",
         "price": "₹1,45,000",
-        "image": "/static/images/bike33_1.jpg",
+        "image": "/static/images/bikes/bajaj-pulsar-ns200.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "Aggressive 200 cc streetfighter with perimeter frame and USD forks.",
         "specs": {
@@ -4029,7 +4098,7 @@ BIKES = [
         "brand": "TVS",
         "category": "Street",
         "price": "₹1,70,000",
-        "image": "/static/images/bike34_1.jpg",
+        "image": "/static/images/bikes/tvs-apache-rtr-200-4v.webp",
         "official_website": "https://www.tvsmotor.com",
         "description": "Race-tuned 200 cc with adjustable suspension and five ride modes.",
         "specs": {
@@ -4054,7 +4123,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Street",
         "price": "₹1,75,000",
-        "image": "/static/images/bike35_1.jpg",
+        "image": "/static/images/bikes/honda-hornet-2-0.webp",
         "official_website": "https://www.honda.com",
         "description": "184 cc naked with aggressive styling and Honda's refined eSP+ engine.",
         "specs": {
@@ -4079,7 +4148,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Street",
         "price": "₹2,10,000",
-        "image": "/static/images/bike36_1.jpg",
+        "image": "/static/images/bikes/suzuki-gixxer-250.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "Oil-cooled 250 with a torquey engine and fully-faired SF variant.",
         "specs": {
@@ -4104,7 +4173,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Cruiser",
         "price": "₹2,10,000",
-        "image": "/static/images/bike37_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-bullet-350.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "The original long-stroke thumper, in continuous production since 1932.",
         "specs": {
@@ -4129,7 +4198,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Cruiser",
         "price": "₹2,25,000",
-        "image": "/static/images/bike38_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-meteor-350.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Relaxed cruiser with a low seat, wide bars and highway-friendly stance.",
         "specs": {
@@ -4154,7 +4223,7 @@ BIKES = [
         "brand": "Harley-Davidson",
         "category": "Cruiser",
         "price": "₹9,50,000",
-        "image": "/static/images/bike39_1.jpg",
+        "image": "/static/images/bikes/harley-davidson-iron-883.webp",
         "official_website": "https://www.harley-davidson.com",
         "description": "Dark custom cruiser with the air-cooled Evolution V-twin.",
         "specs": {
@@ -4179,7 +4248,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Cruiser",
         "price": "₹1,40,000",
-        "image": "/static/images/bike40_1.jpg",
+        "image": "/static/images/bikes/bajaj-avenger-220.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "Relaxed Indian cruiser with a forward-set footboard and wide bars.",
         "specs": {
@@ -4204,7 +4273,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Cruiser",
         "price": "₹5,20,000",
-        "image": "/static/images/bike41_1.jpg",
+        "image": "/static/images/bikes/honda-rebel-500.webp",
         "official_website": "https://www.honda.com",
         "description": "Modern bobber with a 471 cc parallel twin and low-slung stance.",
         "specs": {
@@ -4229,7 +4298,7 @@ BIKES = [
         "brand": "Royal Enfield",
         "category": "Adventure",
         "price": "₹3,10,000",
-        "image": "/static/images/bike42_1.jpg",
+        "image": "/static/images/bikes/royal-enfield-guerrilla-450.webp",
         "official_website": "https://www.royalenfield.com",
         "description": "Street-focused 450 with the Himalayan engine and a lighter attitude.",
         "specs": {
@@ -4254,7 +4323,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Adventure",
         "price": "₹3,10,000",
-        "image": "/static/images/bike43_1.jpg",
+        "image": "/static/images/bikes/ktm-250-adventure.webp",
         "official_website": "https://www.ktm.com",
         "description": "Compact adventure bike with 200 mm clearance and a 250 cc single.",
         "specs": {
@@ -4279,7 +4348,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Adventure",
         "price": "₹2,90,000",
-        "image": "/static/images/bike44_1.jpg",
+        "image": "/static/images/bikes/suzuki-v-strom-250-sx.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "Lightweight sport-touring adventure with a smooth 250 engine.",
         "specs": {
@@ -4304,7 +4373,7 @@ BIKES = [
         "brand": "BMW",
         "category": "Adventure",
         "price": "₹16,50,000",
-        "image": "/static/images/bike45_1.jpg",
+        "image": "/static/images/bikes/bmw-f-850-gs.webp",
         "official_website": "https://www.bmw.com",
         "description": "850 cc parallel-twin adventure bike with electronic suspension options.",
         "specs": {
@@ -4329,7 +4398,7 @@ BIKES = [
         "brand": "Kawasaki",
         "category": "Adventure",
         "price": "₹8,50,000",
-        "image": "/static/images/bike46_1.jpg",
+        "image": "/static/images/bikes/kawasaki-versys-650.webp",
         "official_website": "https://www.kawasaki.com",
         "description": "Middleweight all-rounder built to swallow miles in comfort.",
         "specs": {
@@ -4354,7 +4423,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Adventure",
         "price": "₹14,50,000",
-        "image": "/static/images/bike47_1.jpg",
+        "image": "/static/images/bikes/yamaha-t-n-r-700.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Rally-bred 690 cc parallel twin built for true off-road exploration.",
         "specs": {
@@ -4379,7 +4448,7 @@ BIKES = [
         "brand": "Hero",
         "category": "Adventure",
         "price": "₹1,60,000",
-        "image": "/static/images/bike48_1.jpg",
+        "image": "/static/images/bikes/hero-xpulse-200.webp",
         "official_website": "https://www.heromotocorp.com",
         "description": "Affordable scrambler-adventure with long travel suspension.",
         "specs": {
@@ -4404,7 +4473,7 @@ BIKES = [
         "brand": "Triumph",
         "category": "Roadster",
         "price": "₹8,50,000",
-        "image": "/static/images/bike49_1.jpg",
+        "image": "/static/images/bikes/triumph-trident-660.webp",
         "official_website": "https://www.triumphmotorcycles.com",
         "description": "Middleweight naked with an 81 hp triple and premium components.",
         "specs": {
@@ -4429,7 +4498,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Roadster",
         "price": "₹7,50,000",
-        "image": "/static/images/bike50_1.jpg",
+        "image": "/static/images/bikes/yamaha-mt-07.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Hyper naked with a torquey 689 cc CP2 twin and lightweight chassis.",
         "specs": {
@@ -4454,7 +4523,7 @@ BIKES = [
         "brand": "Kawasaki",
         "category": "Roadster",
         "price": "₹7,20,000",
-        "image": "/static/images/bike51_1.jpg",
+        "image": "/static/images/bikes/kawasaki-z650.webp",
         "official_website": "https://www.kawasaki.com",
         "description": "Sugomi-styled middleweight naked with a friendly parallel twin.",
         "specs": {
@@ -4479,7 +4548,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Roadster",
         "price": "₹7,00,000",
-        "image": "/static/images/bike52_1.jpg",
+        "image": "/static/images/bikes/suzuki-sv-650.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "V-twin naked with a broad torque curve and low maintenance costs.",
         "specs": {
@@ -4504,7 +4573,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Roadster",
         "price": "₹6,20,000",
-        "image": "/static/images/bike53_1.jpg",
+        "image": "/static/images/bikes/honda-cb500-hornet.webp",
         "official_website": "https://www.honda.com",
         "description": "Street-focused 471 cc twin with aggressive hornet styling.",
         "specs": {
@@ -4529,7 +4598,7 @@ BIKES = [
         "brand": "KTM",
         "category": "Roadster",
         "price": "₹10,50,000",
-        "image": "/static/images/bike54_1.jpg",
+        "image": "/static/images/bikes/ktm-790-duke.webp",
         "official_website": "https://www.ktm.com",
         "description": "Savage 799 cc parallel twin with cornering ABS and quickshifter.",
         "specs": {
@@ -4554,7 +4623,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Roadster",
         "price": "₹2,40,000",
-        "image": "/static/images/bike55_1.jpg",
+        "image": "/static/images/bikes/bajaj-dominar-400.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "Power cruiser-tourer with a liquid-cooled 373 cc triple-spark engine.",
         "specs": {
@@ -4579,7 +4648,7 @@ BIKES = [
         "brand": "Ola",
         "category": "Electric",
         "price": "₹1,45,000",
-        "image": "/static/images/bike56_1.jpg",
+        "image": "/static/images/bikes/ola-s1-pro.webp",
         "official_website": "https://www.olaelectric.com",
         "description": "Software-defined electric scooter with 195 km range and app control.",
         "specs": {
@@ -4604,7 +4673,7 @@ BIKES = [
         "brand": "Ather",
         "category": "Electric",
         "price": "₹1,75,000",
-        "image": "/static/images/bike57_1.jpg",
+        "image": "/static/images/bikes/ather-450x.webp",
         "official_website": "https://www.atherenergy.com",
         "description": "Premium electric scooter with fast charging and connected features.",
         "specs": {
@@ -4629,7 +4698,7 @@ BIKES = [
         "brand": "TVS",
         "category": "Electric",
         "price": "₹1,40,000",
-        "image": "/static/images/bike58_1.jpg",
+        "image": "/static/images/bikes/tvs-iqube.webp",
         "official_website": "https://www.tvsmotor.com",
         "description": "Practical family electric scooter with 100 km range and smart features.",
         "specs": {
@@ -4654,7 +4723,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Electric",
         "price": "₹1,35,000",
-        "image": "/static/images/bike59_1.jpg",
+        "image": "/static/images/bikes/bajaj-chetak.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "Retro-styled electric scooter with a metal body and 90 km range.",
         "specs": {
@@ -4679,7 +4748,7 @@ BIKES = [
         "brand": "Vida",
         "category": "Electric",
         "price": "₹1,30,000",
-        "image": "/static/images/bike60_1.jpg",
+        "image": "/static/images/bikes/vida-v1.webp",
         "official_website": "https://www.vidaauto.com",
         "description": "Modular electric motorcycle with removable batteries.",
         "specs": {
@@ -4704,7 +4773,7 @@ BIKES = [
         "brand": "Simple",
         "category": "Electric",
         "price": "₹1,60,000",
-        "image": "/static/images/bike61_1.jpg",
+        "image": "/static/images/bikes/simple-one.webp",
         "official_website": "https://www.simpleenergy.in",
         "description": "High-range electric scooter with a 300 km claimed range.",
         "specs": {
@@ -4729,7 +4798,7 @@ BIKES = [
         "brand": "Matter",
         "category": "Electric",
         "price": "₹1,90,000",
-        "image": "/static/images/bike62_1.jpg",
+        "image": "/static/images/bikes/matter-aera.webp",
         "official_website": "https://www.matter.in",
         "description": "Electric hyper-scooter with a 4-speed manual gearbox.",
         "specs": {
@@ -4754,7 +4823,7 @@ BIKES = [
         "brand": "Bajaj",
         "category": "Commuter",
         "price": "₹1,10,000",
-        "image": "/static/images/bike63_1.jpg",
+        "image": "/static/images/bikes/bajaj-pulsar-150.webp",
         "official_website": "https://www.bajajauto.com",
         "description": "India's benchmark 150 commuter with a punchy DTS-i engine.",
         "specs": {
@@ -4779,7 +4848,7 @@ BIKES = [
         "brand": "TVS",
         "category": "Commuter",
         "price": "₹85,000",
-        "image": "/static/images/bike64_1.jpg",
+        "image": "/static/images/bikes/tvs-radeon-125.webp",
         "official_website": "https://www.tvsmotor.com",
         "description": "Comfortable 125 commuter with the largest seat in its segment.",
         "specs": {
@@ -4804,7 +4873,7 @@ BIKES = [
         "brand": "Hero",
         "category": "Commuter",
         "price": "₹80,000",
-        "image": "/static/images/bike65_1.jpg",
+        "image": "/static/images/bikes/hero-splendor-plus.webp",
         "official_website": "https://www.heromotocorp.com",
         "description": "India's best-selling motorcycle, refined over decades.",
         "specs": {
@@ -4829,7 +4898,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Commuter",
         "price": "₹90,000",
-        "image": "/static/images/bike66_1.jpg",
+        "image": "/static/images/bikes/honda-livo.webp",
         "official_website": "https://www.honda.com",
         "description": "Stylish 110 commuter with class-leading refinement and mileage.",
         "specs": {
@@ -4854,7 +4923,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Commuter",
         "price": "₹95,000",
-        "image": "/static/images/bike67_1.jpg",
+        "image": "/static/images/bikes/suzuki-access-125.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "Premium 125 scooter with a wide floorboard and telescopic suspension.",
         "specs": {
@@ -4879,7 +4948,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Commuter",
         "price": "₹92,000",
-        "image": "/static/images/bike68_1.jpg",
+        "image": "/static/images/bikes/yamaha-fascino-125.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Retro-styled 125 scooter with Blue Core efficiency.",
         "specs": {
@@ -4904,7 +4973,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Commuter",
         "price": "₹88,000",
-        "image": "/static/images/bike69_1.jpg",
+        "image": "/static/images/bikes/honda-activa-6g.webp",
         "official_website": "https://www.honda.com",
         "description": "India's highest-selling scooter with silent start and refined ride.",
         "specs": {
@@ -4929,7 +4998,7 @@ BIKES = [
         "brand": "TVS",
         "category": "Commuter",
         "price": "₹85,000",
-        "image": "/static/images/bike70_1.jpg",
+        "image": "/static/images/bikes/tvs-jupiter.webp",
         "official_website": "https://www.tvsmotor.com",
         "description": "Family scooter with a large seat, step-in design and good space.",
         "specs": {
@@ -4954,7 +5023,7 @@ BIKES = [
         "brand": "Ather",
         "category": "Electric",
         "price": "₹2,10,000",
-        "image": "/static/images/bike71_1.jpg",
+        "image": "/static/images/bikes/ather-450-apex.webp",
         "official_website": "https://www.atherenergy.com",
         "description": "Performance electric scooter with 0-40 km/h in 3.3 seconds.",
         "specs": {
@@ -4979,7 +5048,7 @@ BIKES = [
         "brand": "Vespa",
         "category": "Cruiser",
         "price": "₹6,50,000",
-        "image": "/static/images/bike72_1.jpg",
+        "image": "/static/images/bikes/vespa-gts-300.webp",
         "official_website": "https://www.vespa.com",
         "description": "Italian icon with a 300 cc engine and steel monocoque body.",
         "specs": {
@@ -5004,7 +5073,7 @@ BIKES = [
         "brand": "Aprilia",
         "category": "Street",
         "price": "₹18,50,000",
-        "image": "/static/images/bike73_1.jpg",
+        "image": "/static/images/bikes/aprilia-tuono-660.webp",
         "official_website": "https://www.aprilia.com",
         "description": "Naked middleweight with a 659 cc parallel twin and race electronics.",
         "specs": {
@@ -5029,7 +5098,7 @@ BIKES = [
         "brand": "Moto Guzzi",
         "category": "Roadster",
         "price": "₹16,50,000",
-        "image": "/static/images/bike74_1.jpg",
+        "image": "/static/images/bikes/moto-guzzi-v100-mandello.webp",
         "official_website": "https://www.motoguzzi.com",
         "description": "Italian sport-touring roadster with a 1,042 cc transverse V-twin.",
         "specs": {
@@ -5054,7 +5123,7 @@ BIKES = [
         "brand": "Ducati",
         "category": "Street",
         "price": "₹28,50,000",
-        "image": "/static/images/bike75_1.jpg",
+        "image": "/static/images/bikes/ducati-streetfighter-v4.webp",
         "official_website": "https://www.ducati.com",
         "description": "208 hp naked superbike with the Desmosedici Stradale V4 engine.",
         "specs": {
@@ -5079,7 +5148,7 @@ BIKES = [
         "brand": "Kawasaki",
         "category": "Adventure",
         "price": "₹14,50,000",
-        "image": "/static/images/bike76_1.jpg",
+        "image": "/static/images/bikes/kawasaki-versys-1000.webp",
         "official_website": "https://www.kawasaki.com",
         "description": "Long-legged sport tourer with a 1,043 cc parallel twin.",
         "specs": {
@@ -5104,7 +5173,7 @@ BIKES = [
         "brand": "Suzuki",
         "category": "Commuter",
         "price": "₹80,000",
-        "image": "/static/images/bike77_1.jpg",
+        "image": "/static/images/bikes/suzuki-hayate-110.webp",
         "official_website": "https://www.suzukimotorcycle.com",
         "description": "Lightweight 110 commuter with class-leading fuel efficiency.",
         "specs": {
@@ -5129,7 +5198,7 @@ BIKES = [
         "brand": "Yamaha",
         "category": "Superbike",
         "price": "₹4,50,000",
-        "image": "/static/images/bike78_1.jpg",
+        "image": "/static/images/bikes/yamaha-yzf-r3.webp",
         "official_website": "https://www.yamaha-motor.com",
         "description": "Lightweight 321 cc supersport with a twin-cylinder engine.",
         "specs": {
@@ -5154,7 +5223,7 @@ BIKES = [
         "brand": "Triumph",
         "category": "Cruiser",
         "price": "₹12,50,000",
-        "image": "/static/images/bike79_1.jpg",
+        "image": "/static/images/bikes/triumph-bonneville-t120.webp",
         "official_website": "https://www.triumphmotorcycles.com",
         "description": "Modern classic with a 1,200 cc high-torque parallel twin.",
         "specs": {
@@ -5179,7 +5248,7 @@ BIKES = [
         "brand": "Honda",
         "category": "Cruiser",
         "price": "₹28,50,000",
-        "image": "/static/images/bike80_1.jpg",
+        "image": "/static/images/bikes/honda-gold-wing.webp",
         "official_website": "https://www.honda.com",
         "description": "Flagship luxury tourer with a flat-six engine and touring suite.",
         "specs": {
@@ -5199,6 +5268,26 @@ BIKES = [
         ],
     },
 ]
+
+
+def _resolve_card_image(kind, item):
+    """Prefer the local .webp asset, fall back to the bundled gallery photo."""
+    webp_path = item.get("image", "")
+    if webp_path and (BASE_DIR / webp_path.lstrip("/")).exists():
+        return webp_path
+    legacy = f"/static/images/{kind}{item['id']}_1.jpg"
+    if (BASE_DIR / legacy.lstrip("/")).exists():
+        return legacy
+    placeholder = "/static/images/placeholders/car-default.svg"
+    if kind == "bike":
+        placeholder = "/static/images/placeholders/bike-default.svg"
+    return placeholder
+
+
+for _car in CARS:
+    _car["image"] = _resolve_card_image("car", _car)
+for _bike in BIKES:
+    _bike["image"] = _resolve_card_image("bike", _bike)
 
 
 def get_categories():
@@ -5263,11 +5352,50 @@ def login_required(f):
     return wrapper
 
 
+SHOWROOM_ENDPOINTS = {"home", "cars", "car_detail", "bikes", "bike_detail", "account"}
+
+
 @app.before_request
 def require_login():
     public = {"login", "register", "auth_google", "static"}
+
+    if request.endpoint == "static":
+        return None
+
     if request.endpoint and request.endpoint not in public and "user" not in session:
         return redirect(url_for("login", next=request.path))
+
+    if (
+        request.method == "GET"
+        and request.endpoint in SHOWROOM_ENDPOINTS
+        and "user" in session
+        and not request.path.startswith(("/static", "/track_view", "/management", "/logout", "/clear_"))
+    ):
+        log_user_activity(
+            session.get("uid"),
+            session.get("user"),
+            "page_view",
+            session.get("user_name"),
+            request.endpoint,
+            request.path,
+        )
+    return None
+
+
+@app.route("/track_view", methods=["POST"])
+@login_required
+def track_view():
+    """JSON beacon endpoint used by static/tracker.js."""
+    payload = request.get_json(silent=True) or {}
+    log_user_activity(
+        session.get("uid"),
+        session.get("user"),
+        payload.get("action_type") or "click",
+        payload.get("item_name"),
+        payload.get("category"),
+        payload.get("url_visited") or request.referrer,
+    )
+    return {"ok": True}
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -5363,6 +5491,8 @@ def management():
         logs=login_logs(q, status),
         users=users_with_stats(),
         stats=login_stats(),
+        viewed=viewed_stats(),
+        activities=user_activity_rows(q),
         q=q,
         status=status,
         is_admin=(row["role"] == "Admin"),
@@ -5390,6 +5520,33 @@ def management_delete(log_id):
         return redirect(url_for("management"))
     delete_login_log(log_id)
     flash("Entry deleted.", "success")
+    return redirect(url_for("management"))
+
+
+@app.route("/management/viewed/clear", methods=["POST"])
+@login_required
+def management_clear_viewed():
+    row = current_user()
+    if row["role"] != "Admin":
+        flash("Only an Admin can clear tracking data.", "danger")
+        return redirect(url_for("management"))
+    clear_user_activity()
+    flash("Viewed products and links cleared.", "success")
+    return redirect(url_for("management"))
+
+
+@app.route("/management/user/<int:user_id>/delete", methods=["POST"])
+@login_required
+def management_delete_user(user_id):
+    row = current_user()
+    if row["role"] != "Admin":
+        flash("Only an Admin can delete users.", "danger")
+        return redirect(url_for("management"))
+    if user_id == row["id"]:
+        flash("You cannot delete your own account.", "danger")
+        return redirect(url_for("management"))
+    delete_user_account(user_id)
+    flash("User deleted.", "success")
     return redirect(url_for("management"))
 
 

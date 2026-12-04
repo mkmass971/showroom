@@ -3,7 +3,7 @@
 {% block content %}
 
 <section class="mb-5 animate-fade-in delay-1">
-  <div class="car-image-wrap spin-wrap" id="spinWrap"
+  <div class="car-image-wrap spin-wrap" id="spinWrap" data-track-item="{{ bike.name }}" data-track-category="{{ bike.category }}" data-track-action="detail_view"
        data-frames='{{ gallery | tojson }}'
        data-labels='{{ view_labels | tojson }}'
        style="width:100%;height:62vh;min-height:480px;">
