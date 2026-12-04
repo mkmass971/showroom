@@ -1040,6 +1040,17 @@
       border-radius: 0.7rem;
     }
 
+    /* --- Layout helpers (replaces inline styles) --- */
+    .mw-720 { max-width: 720px; }
+    .h-strip { height: 200px; }
+    .pe-none { pointer-events: none; }
+    .truncate-cell {
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
       html { scroll-behavior: auto; }
@@ -1071,6 +1082,9 @@
             <span class="nav-link text-muted small fw-semibold d-none d-lg-block">
               <i class="bi bi-person-circle me-1"></i>{{ session["user_name"] }}
             </span>
+            {% if session.get("role") == "Admin" %}
+            <a class="nav-link" href="{{ url_for('management') }}"><i class="bi bi-shield-lock me-1"></i>Management</a>
+            {% endif %}
             <a class="nav-link" href="{{ url_for('account') }}"><i class="bi bi-person-badge me-1"></i>My Account</a>
             <a class="nav-link btn btn-outline-light btn-sm px-3 py-2" href="{{ url_for('logout') }}">
               <i class="bi bi-box-arrow-right me-1"></i>Sign out
@@ -1312,6 +1326,16 @@
       }
     })();
 
+    function toggleSound(btn) {
+      var v = document.getElementById('heroVideo');
+      if (!v) { return; }
+      v.muted = !v.muted;
+      if (!v.muted) { v.volume = 0.7; }
+      btn.innerHTML = v.muted
+        ? '<i class="bi bi-volume-mute"></i>Sound'
+        : '<i class="bi bi-volume-up"></i>Muted';
+    }
+
     function toggleSiteSound(btn) {
       var a = document.getElementById('ignitionSound');
       var on = sessionStorage.getItem('siteSound') !== 'off';
@@ -1356,22 +1380,24 @@
       window.addEventListener('load', function () { setTimeout(playIgnition, 350); });
     })();
 
-    var GAMEPLAY_ID = 'TPhZjh50WzU';
+    var VIDEOS = ['K-5EdHZ0hBs', '9ewiJJe_nYI'];
+    var videoIndex = 0;
+    var videoMuted = true;
 
     function frameUrl(muted) {
-      return 'https://www.youtube-nocookie.com/embed/' + GAMEPLAY_ID +
-        '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&start=30' +
+      return 'https://www.youtube-nocookie.com/embed/' + VIDEOS[videoIndex] +
+        '?autoplay=1&start=5&playsinline=1&rel=0&modestbranding=1&enablejsapi=1' +
         (muted ? '&mute=1' : '');
     }
 
-    function loadGameplay(id, muted) {
+    function playVideo(index, btn) {
       var shell = document.querySelector('.video-shell');
       if (!shell) { return; }
-      if (id) { GAMEPLAY_ID = id; }
+      if (typeof index === 'number') { videoIndex = index; }
       var frame = document.createElement('iframe');
       frame.id = 'gameplayFrame';
-      frame.src = frameUrl(muted !== false);
-      frame.title = 'Car edit gameplay';
+      frame.src = frameUrl(videoMuted);
+      frame.title = 'Car video';
       frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen');
       frame.setAttribute('allowfullscreen', 'true');
       frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
@@ -1380,53 +1406,81 @@
 
       var link = document.getElementById('videoFallback');
       if (link) {
-        link.href = 'https://youtu.be/' + GAMEPLAY_ID;
-        link.style.display = 'inline-flex';
-      }
-      playIgnition();
-    }
-
-    function enableVideoSound(btn) {
-      var frame = document.getElementById('gameplayFrame');
-      if (frame) {
-        frame.src = frameUrl(false);
-      } else {
-        var v = document.getElementById('heroVideo');
-        if (v) { v.muted = false; v.volume = 0.7; v.play(); }
+        link.href = 'https://youtu.be/' + VIDEOS[videoIndex];
+        link.classList.remove('d-none');
+        link.classList.add('d-inline-flex');
       }
       if (btn) {
-        btn.innerHTML = '<i class="bi bi-volume-up"></i>Sound on';
+        document.querySelectorAll('[data-vid]').forEach(function (b) {
+          b.classList.remove('is-active');
+        });
         btn.classList.add('is-active');
       }
       playIgnition();
     }
 
+    function toggleVideoSound(btn) {
+      videoMuted = !videoMuted;
+      var frame = document.getElementById('gameplayFrame');
+      if (frame) { frame.src = frameUrl(videoMuted); }
+      btn.innerHTML = videoMuted
+        ? '<i class="bi bi-volume-mute"></i>Sound'
+        : '<i class="bi bi-volume-up"></i>Muted';
+    }
+
     (function () {
-      function start() { loadGameplay(GAMEPLAY_ID, true); }
+      function start() { playVideo(0); }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', start);
       } else {
         start();
       }
-      var unlocked = false;
-      document.addEventListener('pointerdown', function (e) {
-        if (!unlocked) {
-          unlocked = true;
-          var frame = document.getElementById('gameplayFrame');
-          if (frame) { frame.src = frameUrl(false); }
-          var btn = document.getElementById('unmuteBtn');
-          if (btn) {
-            btn.innerHTML = '<i class="bi bi-volume-up"></i>Sound on';
-            btn.classList.add('is-active');
-          }
-        }
-        var t = e.target;
-        var interactive = t && t.closest
-          ? t.closest('button, a, input, select, textarea, label, .swatch, .cat-pill, .cat-tile, .compare-check, .btn-view, .btn-buy, .btn-engine')
-          : null;
-        if (!interactive) { playIgnition(); }
-      });
     })();
+
+    function toggleSiteSound(btn) {
+      var a = document.getElementById('ignitionSound');
+      var on = sessionStorage.getItem('siteSound') !== 'off';
+      on = !on;
+      sessionStorage.setItem('siteSound', on ? 'on' : 'off');
+      if (a) { a.muted = !on; }
+      if (btn) {
+        btn.innerHTML = on
+          ? '<i class="bi bi-volume-up me-1"></i><span class="d-none d-lg-inline">Sound</span>'
+          : '<i class="bi bi-volume-mute me-1"></i><span class="d-none d-lg-inline">Muted</span>';
+      }
+      if (on) { playIgnition(); }
+    }
+
+    function playIgnition() {
+      var a = document.getElementById('ignitionSound');
+      if (!a) { return; }
+      if (sessionStorage.getItem('siteSound') === 'off') { return; }
+      a.muted = false;
+      a.volume = 0.85;
+      a.currentTime = 0;
+      var p = a.play();
+      if (p && p.catch) {
+        p.catch(function () {
+          var once = function () {
+            document.removeEventListener('pointerdown', once);
+            document.removeEventListener('keydown', once);
+            a.currentTime = 0;
+            var p2 = a.play();
+            if (p2 && p2.catch) { p2.catch(function () {}); }
+          };
+          document.addEventListener('pointerdown', once);
+          document.addEventListener('keydown', once);
+        });
+      }
+    }
+
+    (function () {
+      if (sessionStorage.getItem('ignitionPlayed') === 'yes') { return; }
+      sessionStorage.setItem('ignitionPlayed', 'yes');
+      if (sessionStorage.getItem('siteSound') === 'off') { return; }
+      window.addEventListener('load', function () { setTimeout(playIgnition, 350); });
+    })();
+
 
     function switchClip(name, btn) {
       var shell = document.querySelector('.video-shell');

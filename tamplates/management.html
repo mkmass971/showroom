@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | Login Activity Management{% endblock %}
+{% block content %}
+
+<section class="mb-5 animate-fade-in delay-1">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+      <span class="section-label d-inline-block mb-2">Administration</span>
+      <h1 class="display-5 fw-bold mb-1 text-gradient">Login Activity Management</h1>
+      <p class="text-muted mb-0">
+        Signed in as <span class="text-accent fw-bold">{{ user.full_name or user.username }}</span>
+        <span class="badge text-bg-warning ms-2">{{ user.role|upper }}</span>
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn-view" href="{{ url_for('home') }}"><i class="bi bi-house"></i>Showroom</a>
+      <a class="btn-view" href="{{ url_for('account') }}"><i class="bi bi-person-badge"></i>My Account</a>
+      {% if is_admin %}
+      <form method="POST" action="{{ url_for('management_clear') }}" onsubmit="return confirm('Clear all login history? This cannot be undone.');">
+        <button class="btn-buy" type="submit"><i class="bi bi-trash"></i>Clear All</button>
+      </form>
+      {% endif %}
+      <a class="btn-view" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Sign out</a>
+    </div>
+  </div>
+</section>
+
+<section class="mb-5 animate-fade-in delay-1">
+  <div class="stats-band">
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-people"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ stats.users }}">0</span>
+        <span class="stat-label">Total Users</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-clock-history"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ stats.total }}">0</span>
+        <span class="stat-label">Login Entries</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-check-circle"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ stats.success }}">0</span>
+        <span class="stat-label">Successful</span>
+      </div>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-icon"><i class="bi bi-x-circle"></i></span>
+      <div>
+        <span class="stat-value" data-count="{{ stats.failed }}">0</span>
+        <span class="stat-label">Failed</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mb-5 animate-fade-in delay-2">
+  <div class="card overflow-hidden">
+    <div class="p-4 border-bottom">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <h2 class="h5 fw-bold mb-1">Login History</h2>
+          <span class="text-muted small">{{ logs|length }} entries shown &bull; newest first</span>
+        </div>
+        <form class="d-flex gap-2 flex-wrap" method="GET" action="{{ url_for('management') }}">
+          <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="Search username">
+          <select class="form-select" name="status" onchange="this.form.submit()">
+            <option value="" {% if not status %}selected{% endif %}>All statuses</option>
+            <option value="Success" {% if status == 'Success' %}selected{% endif %}>Success</option>
+            <option value="Failed" {% if status == 'Failed' %}selected{% endif %}>Failed</option>
+          </select>
+          <button class="btn-view" type="submit"><i class="bi bi-search"></i>Filter</button>
+          <a class="btn-view" href="{{ url_for('management') }}"><i class="bi bi-arrow-counterclockwise"></i>Reset</a>
+        </form>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th class="text-muted small fw-bold">#</th>
+            <th class="text-muted small fw-bold">Username</th>
+            <th class="text-muted small fw-bold">Status</th>
+            <th class="text-muted small fw-bold">IP Address</th>
+            <th class="text-muted small fw-bold">User Agent</th>
+            <th class="text-muted small fw-bold">Time</th>
+            {% if is_admin %}<th></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="text-muted small">{{ log.id }}</td>
+            <td class="fw-semibold text-white">{{ log.username_attempted }}</td>
+            <td>
+              {% if log.status == 'Success' %}
+              <span class="badge text-bg-warning"><i class="bi bi-check-lg me-1"></i>Success</span>
+              {% else %}
+              <span class="badge text-bg-dark border border-white/20"><i class="bi bi-x-lg me-1"></i>Failed</span>
+              {% endif %}
+            </td>
+            <td class="text-muted small">{{ log.ip_address }}</td>
+            <td class="text-muted small truncate-cell">{{ log.user_agent }}</td>
+            <td class="text-muted small">{{ log.login_time }}</td>
+            {% if is_admin %}
+            <td class="text-end">
+              <form method="POST" action="{{ url_for('management_delete', log_id=log.id) }}" onsubmit="return confirm('Delete this entry?');">
+                <button class="btn-view btn-sm" type="submit"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-5">No login entries match your filters.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="mb-5 animate-fade-in delay-3">
+  <div class="card overflow-hidden">
+    <div class="p-4 border-bottom">
+      <h2 class="h5 fw-bold mb-1">Registered Users</h2>
+      <span class="text-muted small">{{ users|length }} accounts</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th class="text-muted small fw-bold">User</th>
+            <th class="text-muted small fw-bold">Email</th>
+            <th class="text-muted small fw-bold">Role</th>
+            <th class="text-muted small fw-bold">Logins</th>
+            <th class="text-muted small fw-bold">Last Login</th>
+            <th class="text-muted small fw-bold">Joined</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td class="fw-semibold text-white">{{ u.username }}</td>
+            <td class="text-muted small">{{ u.email }}</td>
+            <td>
+              {% if u.role == 'Admin' %}
+              <span class="badge text-bg-warning">Admin</span>
+              {% else %}
+              <span class="badge text-bg-dark border border-white/20">Member</span>
+              {% endif %}
+            </td>
+            <td class="fw-semibold">{{ u.login_count }}</td>
+            <td class="text-muted small">{{ u.last_login or '—' }}</td>
+            <td class="text-muted small">{{ u.created_at }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-5">No users registered.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

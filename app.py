@@ -18,9 +18,10 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT UNIQUE NOT NULL,
-    email         TEXT,
+    email         TEXT UNIQUE,
     full_name     TEXT,
     password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'Member',
     provider      TEXT DEFAULT 'local',
     created_at    TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -33,7 +34,18 @@ CREATE TABLE IF NOT EXISTS activity (
     model_name TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS login_logs (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    username_attempted TEXT NOT NULL,
+    user_id           INTEGER,
+    status            TEXT NOT NULL,
+    ip_address        TEXT,
+    user_agent        TEXT,
+    login_time        TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
 CREATE INDEX IF NOT EXISTS idx_activity_user ON activity(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_login_logs_time ON login_logs(login_time DESC);
 """
 
 
@@ -48,20 +60,30 @@ def init_db():
     conn = get_db()
     try:
         conn.executescript(SCHEMA)
-        for username, data in USERS.items():
+
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "role" not in cols:
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'Member'"
+            )
+
+        seed = [
+            ("admin", "admin@autolab.local", "Administrator", "admin123", "Admin"),
+            ("user", "user@autolab.local", "Customer", "drive123", "Member"),
+        ]
+        for username, email, name, pwd, role in seed:
             row = conn.execute(
                 "SELECT id FROM users WHERE username = ?", (username,)
             ).fetchone()
             if not row:
                 conn.execute(
-                    "INSERT INTO users (username, email, full_name, password_hash, provider) "
-                    "VALUES (?, ?, ?, ?, 'local')",
-                    (
-                        username,
-                        f"{username}@autolab.local",
-                        data["name"],
-                        generate_password_hash(data["password"]),
-                    ),
+                    "INSERT INTO users (username, email, full_name, password_hash, role, provider) "
+                    "VALUES (?, ?, ?, ?, ?, 'local')",
+                    (username, email, name, generate_password_hash(pwd), role),
+                )
+            else:
+                conn.execute(
+                    "UPDATE users SET role = ? WHERE username = ?", (role, username)
                 )
         conn.commit()
     finally:
@@ -87,13 +109,13 @@ def find_user_by_id(user_id):
         conn.close()
 
 
-def create_user(username, email, full_name, password, provider="local"):
+def create_user(username, email, full_name, password, provider="local", role="Member"):
     conn = get_db()
     try:
         cur = conn.execute(
-            "INSERT INTO users (username, email, full_name, password_hash, provider) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (username, email, full_name, generate_password_hash(password), provider),
+            "INSERT INTO users (username, email, full_name, password_hash, role, provider) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (username, email, full_name, generate_password_hash(password), role, provider),
         )
         conn.commit()
         return cur.lastrowid
@@ -125,6 +147,90 @@ def user_activity(user_id, limit=40):
         conn.close()
 
 
+def log_login_attempt(username_attempted, status, user_id=None):
+    """Record every login attempt with IP and browser user agent."""
+    ip = (
+        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        or request.remote_addr
+        or "unknown"
+    )
+    agent = request.headers.get("User-Agent", "unknown")
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO login_logs (username_attempted, user_id, status, ip_address, user_agent) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (username_attempted, user_id, status, ip, agent[:500]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def login_logs(query="", status="", limit=200):
+    conn = get_db()
+    try:
+        sql = "SELECT * FROM login_logs"
+        where, params = [], []
+        if query:
+            where.append("username_attempted LIKE ?")
+            params.append(f"%{query}%")
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY login_time DESC, id DESC LIMIT ?"
+        params.append(limit)
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def login_stats():
+    conn = get_db()
+    try:
+        total = conn.execute("SELECT COUNT(*) c FROM login_logs").fetchone()["c"]
+        ok = conn.execute(
+            "SELECT COUNT(*) c FROM login_logs WHERE status = 'Success'"
+        ).fetchone()["c"]
+        users = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
+        return {"total": total, "success": ok, "failed": total - ok, "users": users}
+    finally:
+        conn.close()
+
+
+def users_with_stats():
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT u.id, u.username, u.email, u.role, u.created_at, "
+            "COUNT(l.id) AS login_count, MAX(l.login_time) AS last_login "
+            "FROM users u LEFT JOIN login_logs l ON l.user_id = u.id "
+            "GROUP BY u.id ORDER BY u.id"
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def clear_login_logs():
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM login_logs")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def delete_login_log(log_id):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM login_logs WHERE id = ?", (log_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def current_user():
     uid = session.get("uid")
     return find_user_by_id(uid) if uid else None
@@ -135,12 +241,8 @@ def login_user(row):
     session["uid"] = row["id"]
     session["user"] = row["username"]
     session["user_name"] = row["full_name"] or row["username"]
+    session["role"] = row["role"]
     session["provider"] = row["provider"]
-USERS = {
-    "admin": {"password": "password123", "name": "Administrator"},
-    "user": {"password": "drive123", "name": "Customer"},
-}
-
 CARS = [
     {
         "id": 1,
@@ -5148,12 +5250,22 @@ def get_gallery(car):
     return images
 
 
+def login_required(f):
+    """Require an authenticated session for showroom routes."""
+
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if "user" not in session:
+            flash("Please sign in to continue.", "warning")
+            return redirect(url_for("login", next=request.path))
+        return f(*args, **kwargs)
+
+    return wrapper
+
+
 @app.before_request
 def require_login():
-    public = {
-        "login", "register", "auth_google", "static", "home",
-        "cars", "car_detail", "bikes", "bike_detail",
-    }
+    public = {"login", "register", "auth_google", "static"}
     if request.endpoint and request.endpoint not in public and "user" not in session:
         return redirect(url_for("login", next=request.path))
 
@@ -5167,11 +5279,18 @@ def login():
         password = request.form.get("password", "")
         remember = request.form.get("remember")
         row = find_user_by_login(identifier)
+
         if row and check_password_hash(row["password_hash"], password):
             session.permanent = bool(remember)
             login_user(row)
+            log_login_attempt(row["username"], "Success", row["id"])
             flash(f"Welcome back, {row['full_name'] or row['username']}.", "success")
-            return redirect(request.args.get("next") or url_for("account"))
+            target = request.args.get("next") or (
+                url_for("management") if row["role"] == "Admin" else url_for("home")
+            )
+            return redirect(target)
+
+        log_login_attempt(identifier, "Failed", row["id"] if row else None)
         flash("Invalid credentials. Create an account or try again.", "danger")
     return render_template("login.html")
 
@@ -5196,39 +5315,82 @@ def register():
         elif find_user_by_login(username) or find_user_by_login(email):
             flash("That username or email is already registered.", "danger")
         else:
-            uid = create_user(username, email, full_name, password)
+            uid = create_user(username, email, full_name, password, "local", "Member")
             row = find_user_by_id(uid)
             login_user(row)
+            log_login_attempt(username, "Success", uid)
             flash(f"Account created. Welcome, {full_name}.", "success")
-            return redirect(url_for("account"))
+            return redirect(url_for("home"))
     return render_template("register.html")
 
 
 @app.route("/auth/google")
 def auth_google():
-    """Continue with Google (demo provider).
-
-    A production build would exchange an OAuth code with Google using a
-    client id/secret. Here the profile is derived from the posted email so
-    the account and its history persist in the local database.
-    """
+    """Continue with Google (demo provider, no OAuth credentials required)."""
     email = (request.args.get("email") or "demo.user@gmail.com").strip().lower()
     row = find_user_by_login(email)
     if not row:
         username = email.split("@")[0] or "google_user"
-        base = username
-        n = 1
+        base, n = username, 1
         while find_user_by_login(username):
             n += 1
             username = f"{base}{n}"
         full_name = request.args.get("name") or "Google User"
-        uid = create_user(username, email, full_name, generate_password_hash(os.urandom(8).hex()), "google")
+        uid = create_user(
+            username, email, full_name,
+            generate_password_hash(os.urandom(8).hex()), "google", "Member",
+        )
         row = find_user_by_id(uid)
         flash(f"Signed in with Google as {email}.", "success")
     else:
         flash(f"Welcome back, {row['full_name'] or row['username']}.", "success")
     login_user(row)
-    return redirect(request.args.get("next") or url_for("account"))
+    log_login_attempt(row["username"], "Success", row["id"])
+    return redirect(request.args.get("next") or url_for("home"))
+
+
+@app.route("/management")
+@login_required
+def management():
+    row = current_user()
+    q = request.args.get("q", "").strip()
+    status = request.args.get("status", "").strip()
+    if status not in ("Success", "Failed"):
+        status = ""
+    return render_template(
+        "management.html",
+        user=row,
+        logs=login_logs(q, status),
+        users=users_with_stats(),
+        stats=login_stats(),
+        q=q,
+        status=status,
+        is_admin=(row["role"] == "Admin"),
+    )
+
+
+@app.route("/management/clear", methods=["POST"])
+@login_required
+def management_clear():
+    row = current_user()
+    if row["role"] != "Admin":
+        flash("Only an Admin can clear login history.", "danger")
+        return redirect(url_for("management"))
+    clear_login_logs()
+    flash("Login history cleared.", "success")
+    return redirect(url_for("management"))
+
+
+@app.route("/management/log/<int:log_id>/delete", methods=["POST"])
+@login_required
+def management_delete(log_id):
+    row = current_user()
+    if row["role"] != "Admin":
+        flash("Only an Admin can delete entries.", "danger")
+        return redirect(url_for("management"))
+    delete_login_log(log_id)
+    flash("Entry deleted.", "success")
+    return redirect(url_for("management"))
 
 
 @app.route("/account")
@@ -5251,6 +5413,7 @@ def account():
 
 
 @app.route("/buy/<kind>/<int:item_id>")
+@login_required
 def buy(kind, item_id):
     item = None
     if kind == "car":
@@ -5276,6 +5439,7 @@ def logout():
 
 
 @app.route("/")
+@login_required
 def home():
     groups = []
     for cat in get_categories():
@@ -5331,6 +5495,7 @@ def home():
 
 
 @app.route("/cars")
+@login_required
 def cars():
     selected = request.args.get("category", "")
     group = request.args.get("group", "")
@@ -5352,6 +5517,7 @@ def cars():
 
 
 @app.route("/car/<int:car_id>")
+@login_required
 def car_detail(car_id):
     car = next((c for c in CARS if c["id"] == car_id), None)
     if not car:
@@ -5372,6 +5538,7 @@ def car_detail(car_id):
 
 
 @app.route("/bike/<int:bike_id>")
+@login_required
 def bike_detail(bike_id):
     bike = next((b for b in BIKES if b["id"] == bike_id), None)
     if not bike:
@@ -5437,6 +5604,7 @@ def compare_map(items):
 
 
 @app.route("/bikes")
+@login_required
 def bikes():
     selected = request.args.get("category", "")
     if selected:
