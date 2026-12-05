@@ -1259,12 +1259,14 @@
         a = document.createElement("audio");
         a.id = "engineSound";
         a.preload = "auto";
+        a.setAttribute("playsinline", "true");
         document.body.appendChild(a);
       }
-      a.src = src;
+      a.pause();
       a.muted = false;
       a.volume = 0.9;
-      a.currentTime = 0;
+      a.src = src;
+      a.load();
       var p = a.play();
       if (p && p.catch) {
         p.catch(function () {
@@ -1536,6 +1538,15 @@
         (muted ? '&mute=1' : '');
     }
 
+    function youtubeCommand(func, args) {
+      var frame = document.getElementById('gameplayFrame');
+      if (!frame || !frame.contentWindow) { return; }
+      frame.contentWindow.postMessage(
+        JSON.stringify({ event: 'command', func: func, args: args || [] }),
+        'https://www.youtube-nocookie.com'
+      );
+    }
+
     function playVideo(index, btn) {
       var shell = document.querySelector('.video-shell');
       if (!shell) { return; }
@@ -1562,13 +1573,23 @@
         });
         btn.classList.add('is-active');
       }
+      setTimeout(function () {
+        youtubeCommand('unMute');
+        youtubeCommand('setVolume', [85]);
+        youtubeCommand('playVideo');
+      }, 1500);
       playIgnition();
     }
 
     function toggleVideoSound(btn) {
       videoMuted = !videoMuted;
-      var frame = document.getElementById('gameplayFrame');
-      if (frame) { frame.src = frameUrl(videoMuted); }
+      if (videoMuted) {
+        youtubeCommand('mute');
+      } else {
+        youtubeCommand('unMute');
+        youtubeCommand('setVolume', [85]);
+        youtubeCommand('playVideo');
+      }
       btn.innerHTML = videoMuted
         ? '<i class="bi bi-volume-mute"></i>Sound'
         : '<i class="bi bi-volume-up"></i>Muted';
