@@ -22,7 +22,7 @@
         <div class="fw-bold text-accent fs-3 mt-1">{{ car.price }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button class="btn-engine" type="button" onclick="playEngineSound(this)">
+        <button class="btn-engine" type="button" data-engine="/static/audio/engines/car{{ car.id }}.wav" onclick="playEngineSound(this)">
           <i class="bi bi-lightning-charge"></i>Start Engine
         </button>
         <a class="btn-view btn-lg-view" href="{{ url_for('cars') }}">
