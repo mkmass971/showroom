@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}AutoLab | Saved Vehicles{% endblock %}
+{% block content %}
+
+<section class="mb-5 animate-fade-in delay-1">
+  <span class="section-label d-inline-block mb-2">Your Garage</span>
+  <h1 class="display-5 fw-bold mb-1 text-gradient">Saved Vehicles</h1>
+  <p class="text-muted mb-0">{{ items|length }} saved models &mdash; synced to your account.</p>
+</section>
+
+<section class="mb-5">
+  <div class="row g-4">
+    {% for kind, item in items %}
+    <div class="col-md-6 col-xl-4 reveal">
+      <div class="card model-card h-100 d-flex flex-column overflow-hidden">
+        <div class="car-image-wrap">
+          <img src="{{ item.image }}" alt="{{ item.name }}" class="img-fluid" onerror="this.onerror=null;this.src='/static/images/placeholders/{{ 'bike' if kind == 'bike' else 'car' }}-default.svg'">
+          <div class="position-absolute top-0 start-0 p-3" style="pointer-events:none;">
+            <span class="badge text-bg-warning fw-bold px-3 py-2">{{ item.brand }}</span>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <h3 class="model-name">{{ item.name }}</h3>
+          <div class="model-price mt-2">{{ item.price }}</div>
+          <p class="model-desc mt-2 mb-0">{{ item.description }}</p>
+          <div class="card-actions mt-auto">
+            {% if kind == 'car' %}
+            <a class="btn-view" href="{{ url_for('car_detail', car_id=item.id) }}"><i class="bi bi-eye"></i>View</a>
+            <a class="btn-buy" href="{{ url_for('buy', kind='car', item_id=item.id) }}"><i class="bi bi-bag-check"></i>Buy</a>
+            {% else %}
+            <a class="btn-view" href="{{ url_for('bike_detail', bike_id=item.id) }}"><i class="bi bi-eye"></i>View</a>
+            <a class="btn-buy" href="{{ url_for('buy', kind='bike', item_id=item.id) }}"><i class="bi bi-bag-check"></i>Buy</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-12 text-center text-muted py-5">
+      Nothing saved yet &mdash; use the Save button on any model page.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

@@ -1538,6 +1538,29 @@
         (muted ? '&mute=1' : '');
     }
 
+    function calcEmi() {
+      var root = document.querySelector("[data-price-raw]");
+      var out = document.getElementById("emiValue");
+      if (!root || !out) { return; }
+      var price = parseFloat(String(root.getAttribute("data-price-raw")).replace(/[^0-9.]/g, "")) || 0;
+      var down = (parseFloat((document.getElementById("emiDown") || {}).value) || 0) / 100;
+      var years = parseFloat((document.getElementById("emiYears") || {}).value) || 1;
+      var rate = (parseFloat((document.getElementById("emiRate") || {}).value) || 0) / 1200;
+      var principal = price * (1 - down);
+      var n = years * 12;
+      var emi = rate === 0 ? principal / n
+        : principal * rate * Math.pow(1 + rate, n) / (Math.pow(1 + rate, n) - 1);
+      out.textContent = Math.round(emi).toLocaleString("en-IN");
+    }
+
+    (function () {
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", calcEmi);
+      } else {
+        calcEmi();
+      }
+    })();
+
     function youtubeCommand(func, args) {
       var frame = document.getElementById('gameplayFrame');
       if (!frame || !frame.contentWindow) { return; }

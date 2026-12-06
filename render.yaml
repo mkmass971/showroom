@@ -6,11 +6,17 @@ services:
     region: singapore
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
-    healthCheckPath: /
+    healthCheckPath: /login
     envVars:
       - key: SECRET_KEY
         generateValue: true
       - key: PYTHON_VERSION
         value: 3.12.7
+      - key: AUTOLAB_PRODUCTION
+        value: "1"
       - key: AUTOLAB_DB
         value: /opt/render/project/src/autolab.db
+    disk:
+      name: autolab-data
+      mountPath: /opt/render/project/src
+      sizeGB: 1

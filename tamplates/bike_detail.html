@@ -2,7 +2,7 @@
 {% block title %}AutoLab | {{ bike.name }} Preview{% endblock %}
 {% block content %}
 
-<section class="mb-5 animate-fade-in delay-1">
+<section class="mb-5 animate-fade-in delay-1" data-price-raw="{{ bike.price }}">
   <div class="car-image-wrap spin-wrap" id="spinWrap" data-track-item="{{ bike.name }}" data-track-category="{{ bike.category }}" data-track-action="detail_view"
        data-frames='{{ gallery | tojson }}'
        data-labels='{{ view_labels | tojson }}'
@@ -170,8 +170,36 @@
       </div>
       {% endfor %}
       <div class="mt-4">
-        <a class="btn-buy w-100" style="display:flex;" href="{{ url_for('buy', kind='bike', item_id=bike.id) }}">
+        <a class="btn-buy w-100" style="display:flex;" href="{{ bike.official_website }}" target="_blank" rel="noopener">
           <i class="bi bi-bag-check"></i>Buy on {{ bike.brand }}
+        </a>
+      </div>
+
+      <div class="mt-4 pt-4 border-top">
+        <div class="section-label mb-3">EMI Calculator</div>
+        <div class="mb-2">
+          <label class="form-label small" for="emiDown">Down payment (%)</label>
+          <input id="emiDown" class="form-control" type="number" value="20" min="0" max="100" oninput="calcEmi()">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small" for="emiYears">Tenure (years)</label>
+          <input id="emiYears" class="form-control" type="number" value="3" min="1" max="9" oninput="calcEmi()">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small" for="emiRate">Interest (% p.a.)</label>
+          <input id="emiRate" class="form-control" type="number" value="9" min="1" max="30" step="0.1" oninput="calcEmi()">
+        </div>
+        <div class="model-price mt-2">
+          EMI <span id="emiValue">₹0</span>/mo
+        </div>
+      </div>
+
+      <div class="mt-4 d-flex gap-2 flex-wrap">
+        <form method="POST" action="{{ url_for('save_vehicle', kind='bike', vehicle_id=bike.id) }}">
+          <button type="submit" class="btn-view w-100"><i class="bi bi-bookmark"></i>Save</button>
+        </form>
+        <a class="btn-view w-100" style="display:flex;" href="{{ url_for('inquiry', kind='bike', id=bike.id) }}">
+          <i class="bi bi-calendar-check"></i>Test Drive
         </a>
       </div>
     </div>

@@ -248,4 +248,98 @@
   </div>
 </section>
 
+<section class="mb-5 animate-fade-in delay-5">
+  <div class="card overflow-hidden">
+    <div class="p-4 border-bottom">
+      <h2 class="h5 fw-bold mb-1">Vehicle Catalogue</h2>
+      <span class="text-muted small">{{ vehicles|length }} records &mdash; hide or reprice without redeploying</span>
+    </div>
+    <div class="table-responsive" style="max-height:420px;overflow-y:auto;">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th class="text-muted small fw-bold">Type</th>
+            <th class="text-muted small fw-bold">Model</th>
+            <th class="text-muted small fw-bold">Category</th>
+            <th class="text-muted small fw-bold">Price</th>
+            <th class="text-muted small fw-bold">Status</th>
+            {% if is_admin %}<th></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in vehicles %}
+          <tr>
+            <td class="text-muted small text-capitalize">{{ v.kind }}</td>
+            <td class="fw-semibold text-white">{{ v.name }}</td>
+            <td class="text-muted small">{{ v.category }}</td>
+            <td class="text-accent small fw-semibold">{{ v.price }}</td>
+            <td>
+              {% if v.active %}
+              <span class="badge text-bg-warning">Live</span>
+              {% else %}
+              <span class="badge text-bg-dark border border-white/20">Hidden</span>
+              {% endif %}
+            </td>
+            {% if is_admin %}
+            <td class="text-end">
+              <div class="d-flex gap-2 justify-content-end">
+                <form method="POST" action="{{ url_for('management_vehicle_price', kind=v.kind, vehicle_id=v.id) }}" class="d-flex gap-1">
+                  <input class="form-control form-control-sm" style="max-width:130px;" name="price" value="{{ v.price }}">
+                  <button class="btn-view btn-sm" type="submit">Save</button>
+                </form>
+                <form method="POST" action="{{ url_for('management_toggle_vehicle', kind=v.kind, vehicle_id=v.id) }}">
+                  <button class="btn-view btn-sm" type="submit">
+                    {% if v.active %}<i class="bi bi-eye-slash"></i>{% else %}<i class="bi bi-eye"></i>{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5">No vehicles.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="mb-5 animate-fade-in delay-5">
+  <div class="card overflow-hidden">
+    <div class="p-4 border-bottom">
+      <h2 class="h5 fw-bold mb-1">Test Drive Leads</h2>
+      <span class="text-muted small">{{ leads|length }} inquiries</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th class="text-muted small fw-bold">Name</th>
+            <th class="text-muted small fw-bold">Contact</th>
+            <th class="text-muted small fw-bold">Vehicle</th>
+            <th class="text-muted small fw-bold">Message</th>
+            <th class="text-muted small fw-bold">Received</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in leads %}
+          <tr>
+            <td class="fw-semibold text-white">{{ l.name }}</td>
+            <td class="text-muted small">
+              {{ l.email or '—' }}<br>{{ l.phone or '' }}
+            </td>
+            <td class="small text-white">{{ l.vehicle or '—' }}</td>
+            <td class="text-muted small truncate-cell">{{ l.message or '—' }}</td>
+            <td class="text-muted small">{{ l.created_at }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-5">No leads yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 {% endblock %}
