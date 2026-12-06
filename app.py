@@ -593,6 +593,12 @@ def client_key():
     )
 
 
+@app.route("/health")
+def health():
+    """Unauthenticated liveness probe."""
+    return "ok", 200
+
+
 def login_required(f):
     """Require an authenticated session for showroom routes."""
 
@@ -611,7 +617,7 @@ SHOWROOM_ENDPOINTS = {"home", "cars", "car_detail", "bikes", "bike_detail", "acc
 
 @app.before_request
 def require_login():
-    public = {"login", "register", "auth_google", "static"}
+    public = {"login", "register", "auth_google", "static", "health"}
 
     if request.endpoint == "static":
         return None
